@@ -31,7 +31,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3"  # version du mod : seul endroit à modifier (affichée dans la page de réglages)
+VERSION = "0.4"  # version du mod : seul endroit à modifier (affichée dans la page de réglages)
 
 IS_WINDOWS = os.name == "nt"
 if IS_WINDOWS:
