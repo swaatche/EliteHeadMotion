@@ -9,9 +9,12 @@ Tous les sons sont synthétisés au démarrage (aucun fichier à fournir, aucun 
   - radio du contrôle : extraits de TES enregistrements (dossier « sons/radio »), étouffés par un
     filtre radio, pendant une demande d'appontage, l'approche et la sortie de la station
     (dossier vide : pas de radio) ;
-  - ambiance hangar : machinerie, chocs métalliques lointains et annonces réverbérées, à quai.
+  - ambiance hangar : machinerie, chocs métalliques lointains et annonces réverbérées, à quai
+    dans une station à grand hangar (Coriolis, Orbis, Ocellus, Dodec, base astéroïde).
   - installation abandonnée : vent, métal qui grince ; uniquement hors du vaisseau (SRV ou à pied)
     sur un site abandonné (installation sans marché, base de la liste, journal abandonné scanné).
+  - écopage de carburant : grondement de l'étoile pendant l'écopage, plus fort quand le débit augmente.
+  - rafales : en vol dans l'atmosphère d'une planète, synchronisées avec les secousses ; sons/rafales
   - vent planétaire : à pied, à l'extérieur, sur une planète à atmosphère ; morceaux de sons/vent
     enchaînés avec des fondus d'ouverture et de fermeture qui se chevauchent.
 
@@ -36,19 +39,26 @@ except ImportError:  # pragma: no cover - numpy est requis pour les bruitages
 
 import pygame
 
-CATEGORIES = ("cockpit", "alerts", "radio", "hangar", "abandoned", "wind")
+CATEGORIES = ("cockpit", "alerts", "radio", "hangar", "abandoned", "wind", "gusts", "scoop", "engines")
 AUDIO_EXT = (".wav", ".ogg", ".mp3", ".flac")
 MAX_LAYERS = 8                  # boucles superposées au maximum par groupe
 COCKPIT_LAYERS = 5              # canaux 5-12 : boucles de sons/ambiance/boucles
 SITE_LAYERS = COCKPIT_LAYERS + MAX_LAYERS      # canaux 13-20 : boucles de sons/abandonne/boucles
 WIND_CHANNELS = SITE_LAYERS + MAX_LAYERS        # canaux 21-23 : morceaux de vent en fondu enchaîné
-RESERVED = WIND_CHANNELS + 3                   # canaux réservés ; les sons courts utilisent les suivants
+SCOOP_LAYERS, SCOOP_COUNT = WIND_CHANNELS + 3, 4  # canaux 24-27 : boucles de sons/ecopage
+CH_SCOOP = SCOOP_LAYERS + SCOOP_COUNT          # canal 28 : écopage synthétisé
+GUST_RATE = 50                  # points par seconde de la courbe d'une rafale (son et secousse)
+RESERVED = CH_SCOOP + 1                        # canaux réservés ; les sons courts utilisent les suivants
 
 # Bits du champ Flags de Status.json utilisés ici
 F_DOCKED, F_INSHIP, F_INSRV = 0, 24, 26
+F_SCOOPING = 11
 F2_ONFOOT, F2_ONFOOT_PLANET, F2_INHANGAR, F2_SOCIAL, F2_EXTERIOR = 0, 4, 13, 14, 15  # champ Flags2 (Odyssey)
 EDSM_BODIES = "https://www.edsm.net/api-system-v1/bodies"
 F_MASSLOCK = 16
+# Stations à grand hangar intérieur (StationType du journal) : seules à avoir l'ambiance hangar.
+# Exclus : avant-postes, ports et avant-postes planétaires, installations, porte-vaisseaux, mégavaisseaux.
+HANGAR_STATIONS = {"coriolis", "orbis", "ocellus", "bernal", "dodec", "asteroidbase"}
 F_LOWFUEL, F_OVERHEAT, F_DANGER, F_INTERDICT = 19, 20, 22, 23
 
 # Fond radio continu : UNIQUEMENT près d'une station, d'une installation ou d'un avant-poste,
@@ -82,6 +92,17 @@ KNOWN_ABANDONED = (
     "Planet Dave Outpost", "The Church of the Path", "Geological Survey 23B", "Extraction Site HS-98",
     "Serene Harbour R", "Oaken Point", "Fort Asch", "Holloway Bioscience Research Facility 15",
 )
+# Project Dynasty : avant-postes abandonnés (« Rally Points ») de l'expédition Dynasty, 4 par région.
+# Leur nom en jeu n'est pas connu avec certitude : ils sont reconnus par leur système.
+DYNASTY_SYSTEMS = {s.lower() for s in (
+    # Conflux
+    "Pru Aescs TY-J a64-1", "Pru Aescs HW-S b31-2", "Pru Aescs OI-K a64-0", "Pru Aescs NC-M d7-192",
+    # Formidine Rift
+    "Eafots EU-R c4-1", "Eafots LZ-H b10-0", "Eafots RA-G b11-0", "Eafots GL-Y e2",
+    # Hawking's Gap
+    "Plaa Aec IZ-N c20-1", "Plaa Aec XZ-Z b41-0", "Plaa Aec TT-B b41-3", "Plaa Aec RY-B b41-1",
+)}
+DYNASTY_EVENTS = {"ApproachSettlement", "Touchdown", "Disembark", "LaunchSRV"}
 SITE_END_EVENTS = {"SupercruiseEntry", "StartJump", "FSDJump", "Docked", "Died", "Shutdown"}
 SITE_MAX_S = 3 * 3600.0  # sécurité : l'ambiance du site s'arrête après 3 h
 
@@ -141,15 +162,27 @@ def normalize(x, peak=0.8):
     return x * (peak / m)
 
 
-def seamless(x, sr, fade=1.0):
-    """Rend une boucle sans couture en fondant la fin dans le début."""
+def seamless(x, sr, fade=1.0, power=False):
+    """Rend une boucle sans couture en fondant la fin dans le début.
+    power=True : fondu à puissance constante (sons de type bruit : pas de creux au raccord)."""
     k = int(fade * sr)
     y = x[:-k].copy()
     w = np.linspace(0, 1, k)
+    if power:
+        a, b = np.sin(w * np.pi / 2), np.cos(w * np.pi / 2)
+    else:
+        a, b = w, 1 - w
     if x.ndim == 2:
-        w = w[:, None]
-    y[:k] = y[:k] * w + x[-k:] * (1 - w)
+        a, b = a[:, None], b[:, None]
+    y[:k] = y[:k] * a + x[-k:] * b
     return y
+
+
+def trim_silence(x, threshold=0.003):
+    """Retire le silence en début et en fin (remplissage des MP3, blancs d'enregistrement)."""
+    env = np.abs(x).max(axis=1) if x.ndim == 2 else np.abs(x)
+    loud = np.flatnonzero(env > threshold * max(env.max(), 1e-9) * 10)
+    return x[loud[0]:loud[-1] + 1] if len(loud) else x
 
 
 def sine(f, n, sr, phase=0.0):
@@ -310,6 +343,44 @@ class Synth:
         return self.radio_chain(v, muffle, drive=rng.uniform(2.0, 4.0))
 
     # --- Ambiance hangar ----------------------------------------------------
+    # --- Moteurs : démarrage / arrêt ---------------------------------------
+    def _engine(self, seconds, rising):
+        """Turbine qui monte (démarrage) ou retombe (arrêt), grondement grave, souffle de poussée."""
+        sr, rng = self.sr, self.rng
+        n = int(seconds * sr)
+        t = np.arange(n) / sr
+        u = t / seconds                              # 0 -> 1
+        # courbe de régime : montée rapide puis palier (démarrage) / chute puis traîne (arrêt)
+        spool = 1 - np.exp(-4.0 * u) if rising else np.exp(-3.2 * u)
+        spool = (spool - spool.min()) / (spool.max() - spool.min() + 1e-9)
+        f = 140 + 1500 * spool                       # sifflement de la turbine (Hz)
+        chans = []
+        for c in range(2):
+            ph = 2 * np.pi * np.cumsum(f * (1 + 0.004 * c)) / sr
+            whine = 0.55 * np.sin(ph) + 0.25 * np.sin(2.01 * ph + c) + 0.12 * np.sin(3.02 * ph)
+            whine = bandpass(whine, sr, 100, 6000) * (0.15 + 0.85 * spool) ** 1.5
+            rumble = bandpass(self.noise(n), sr, 25, 160) * (0.25 + 0.75 * spool)
+            thrust = bandpass(self.noise(n), sr, 300, 2500) * spool ** 2 * 0.5
+            flutter = 1 + 0.06 * np.sin(2 * np.pi * (3 + 9 * spool) * t + c)
+            chans.append((0.35 * normalize(whine, 1) + normalize(rumble, 1) + normalize(thrust, 0.6)) * flutter)
+        x = np.stack(chans, axis=1)
+        # allumage (choc sourd) au démarrage, claquement de relâche à l'arrêt
+        k = int(0.5 * sr)
+        hit = bandpass(self.noise(k), sr, 30, 400) * np.exp(-np.arange(k) / (0.08 * sr))
+        if rising:
+            x[:k] += hit[:, None] * 1.5
+        else:
+            x[-k - int(0.6 * sr):-int(0.6 * sr)] += hit[:, None] * 0.6
+        x *= envelope(n, sr, 0.05 if rising else 0.02, 2.5 if rising else 1.5)[:, None]
+        x = np.stack([reverb(x[:, c], sr, 0.9, 0.18, 3000, rng) for c in range(2)], axis=1)
+        return normalize(x, 0.6)
+
+    def engine_start(self, seconds=7.0):
+        return self._engine(seconds, True)
+
+    def engine_stop(self, seconds=7.0):
+        return self._engine(seconds, False)
+
     def clank(self):
         sr, rng = self.sr, self.rng
         n = int(0.9 * sr)
@@ -357,6 +428,54 @@ class Synth:
             chans.append(normalize(body, 1) + hiss + normalize(moan, 0.5))
         return normalize(np.stack(chans, axis=1), 0.5)
 
+    def gust(self, side, seconds=4.0, force=0.6):
+        """Rafale entendue à travers la coque. side : côté d'où vient le vent (-1 gauche, 1 droite).
+        seconds : de la claque brève à la longue bourrasque en plusieurs vagues ; force (0..1) : du souffle au hurlement.
+        Renvoie (son stéréo, courbe de force 0..1 à GUST_RATE points/s) : la secousse suit la même courbe."""
+        sr, rng = self.sr, self.rng
+        rise = seconds * rng.uniform(0.12, 0.25) * (1.3 - 0.6 * force)   # violente = arrive d'un coup
+        fall = seconds * rng.uniform(0.35, 0.5)
+        n = int(seconds * sr)
+        t = np.arange(n) / sr
+        waves = int((seconds - rise - fall) / 1.1)   # longue rafale : le vent retombe et reprend
+        xs = np.linspace(rise, seconds - fall, 2 + 2 * waves)
+        ys = [1.0] + [rng.uniform(0.45, 0.7) if i % 2 else rng.uniform(0.75, 1.0) for i in range(1, len(xs) - 1)] + [0.8]
+        env = np.interp(t, [0, *xs, seconds], [0, *ys, 0])
+        env = env * env * (3 - 2 * env)
+        flutter = normalize(np.interp(t, np.arange(0, t[-1] + 0.4, 0.17), rng.uniform(-1, 1, len(np.arange(0, t[-1] + 0.4, 0.17)))), 1)
+        ripple = 0.08 + 0.17 * force
+        env = np.clip(env * (1 - ripple + ripple * flutter), 0, 1)
+        rumble = normalize(bandpass(self.noise(n), sr, 35, 140), 1) * env
+        moan_f = rng.uniform(260, 360) + 140 * force
+        x = np.zeros((n, 2))
+        pan = side * np.interp(t, [0, t[-1]], [0.8, -0.4])   # le souffle traverse le cockpit
+        for c in range(2):
+            body = normalize(bandpass(self.noise(n), sr, 120, 500 + 700 * force), 1) * env ** 1.4
+            moan = normalize(bandpass(self.noise(n), sr, moan_f, moan_f + 70), 1) * env ** 3 * (0.15 + 0.4 * force)
+            gain = np.sqrt(0.5 * (1 + (pan if c else -pan)))
+            x[:, c] = rumble * 0.8 + (body + moan) * gain * 1.3
+        curve = env[::max(1, sr // GUST_RATE)]
+        return normalize(x, 0.85), curve / max(1e-6, curve.max())
+
+    def scoop_loop(self, seconds=20.0):
+        """Écopage : grondement sourd de l'étoile à travers la coque, crépitements, souffle aigu."""
+        sr, rng = self.sr, self.rng
+        n = int(seconds * sr)
+        t = np.arange(n) / sr
+        chans = []
+        for c in range(2):
+            surge = 0.75 + 0.25 * np.sin(2 * np.pi * (0.07 + 0.02 * c) * t + c)
+            roar = bandpass(self.noise(n), sr, 30, 220) * surge
+            body = bandpass(self.noise(n), sr, 200, 900) * surge * 0.5
+            hiss = bandpass(self.noise(n), sr, 2500, 6000) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.11 * t + 2 * c)) * 0.15
+            crackle = np.zeros(n)
+            for _ in range(int(seconds * 14)):
+                p = int(rng.uniform(0, n - 400))
+                crackle[p:p + 400] += self.noise(400) * np.exp(-np.arange(400) / 60) * rng.uniform(0.2, 1.0)
+            crackle = bandpass(crackle, sr, 800, 5000)
+            chans.append(normalize(roar, 1) + normalize(body, 0.6) + hiss + normalize(crackle, 0.35))
+        return seamless(normalize(np.stack(chans, axis=1), 0.55), sr, 3.0, power=True)
+
     def hangar_loop(self, seconds=24.0, muffle=0.7):
         sr, rng = self.sr, self.rng
         n = int(seconds * sr)
@@ -389,17 +508,19 @@ class LayerGroup:
     """Boucles d'un dossier jouées en même temps sur des canaux réservés, chacune avec un volume
     qui varie lentement et un placement gauche/droite fixe."""
 
-    def __init__(self, folder, base):
-        self.folder, self.base = folder, base
+    def __init__(self, folder, base, count=MAX_LAYERS, seam=0.0, fade=3.0):
+        self.folder, self.base, self.count = folder, base, count
         self.files, self.snd, self.layers = [], {}, {}
+        self.seam = seam   # > 0 : fichiers rendus sans couture au chargement (fondu fin -> début, en s)
+        self.fade = fade   # temps de fondu à l'arrivée / au départ (s)
 
     def update(self, on, volume, dt, now, rng):
-        wanted = [p for p in self.files if p in self.snd][:MAX_LAYERS]
+        wanted = [p for p in self.files if p in self.snd][:self.count]
         for p in list(self.layers):                      # fichier retiré du dossier
             if p not in wanted:
                 pygame.mixer.Channel(self.layers.pop(p)["ch"]).fadeout(1500)
         used = {st["ch"] for st in self.layers.values()}
-        free = [self.base + i for i in range(MAX_LAYERS) if self.base + i not in used]
+        free = [self.base + i for i in range(self.count) if self.base + i not in used]
         for p in wanted:
             if p not in self.layers and free:
                 self.layers[p] = {"ch": free.pop(0), "gain": 0.0, "target": rng.uniform(0.6, 1.0),
@@ -414,7 +535,7 @@ class LayerGroup:
                 target = st["target"] if now >= st["start"] else 0.0
             else:
                 target = 0.0
-            st["gain"] += (target - st["gain"]) * min(1.0, dt / 3.0)
+            st["gain"] += (target - st["gain"]) * min(1.0, dt / self.fade)
             if target == 0.0 and st["gain"] < 0.002:
                 st["gain"] = 0.0
             if st["gain"] > 0.0:
@@ -529,7 +650,31 @@ class SoundEngine:
         self.site_layers = LayerGroup(os.path.join(self.site_dir, "boucles"), SITE_LAYERS)
         self.site_spots = SpotGroup(os.path.join(self.site_dir, "ponctuels"))
         self.wind = CrossfadeGroup(os.path.join(sounds_dir, "vent"), WIND_CHANNELS)
-        self.groups = (self.cockpit_layers, self.cockpit_spots, self.site_layers, self.site_spots, self.wind)
+        self.gust_files = SpotGroup(os.path.join(sounds_dir, "rafales"))
+        self.gust_curves = {}      # fichier -> (courbe de force, côté)
+        self.gust_last = None
+        self.gust_until = 0.0
+        self.scoop_layers = LayerGroup(os.path.join(sounds_dir, "ecopage"), SCOOP_LAYERS, SCOOP_COUNT,
+                                       seam=3.0, fade=2.5)
+        self.engine_dir = os.path.join(sounds_dir, "moteurs")
+        self.eng_start = SpotGroup(os.path.join(self.engine_dir, "demarrage"))
+        self.eng_stop = SpotGroup(os.path.join(self.engine_dir, "arret"))
+        self.eng_start.fade_out = 2.5   # le démarrage se fond dans l'ambiance au lieu de s'arrêter net
+        self.eng_stop.fade_out = 1.0
+        self.engine_pending = []   # ("start" | "stop", planétaire ?) à jouer à la prochaine mise à jour
+        self.engine_test_stop = 0.0
+        self.engine_last = None
+        self.groups = (self.cockpit_layers, self.cockpit_spots, self.site_layers, self.site_spots, self.wind,
+                       self.scoop_layers, self.eng_start, self.eng_stop, self.gust_files)
+        # Écopage : indicateur de Status.json + débit d'après le carburant (fourni par le mod)
+        self.fuel_main = None
+        self.scoop_fuel = None     # (temps, carburant) au dernier calcul du débit
+        self.scoop_rate = 0.0      # t/s, lissé
+        self.scoop_peak = 0.0      # débit maximal observé (référence d'intensité)
+        self.scoop_level = 0.0     # intensité 0..1
+        self.scoop_until = 0.0     # sans Status.json : écopage d'après l'événement FuelScoop
+        self.scoop_prev = None     # carburant à la mise à jour précédente
+        self.scoop_gain_t = -1e9   # dernière fois que le carburant a réellement augmenté
         # Vent planétaire : atmosphère des planètes (scans du journal, sinon EDSM)
         self.atmo = {}             # nom du corps -> description de l'atmosphère ("" = aucune)
         self.atmo_lock = threading.Lock()
@@ -538,6 +683,9 @@ class SoundEngine:
         self.status_body = ""
         self.system = ""
         self.exterior_seen = False
+        self.wind_roll = None      # tirage du vent pour la sortie en cours (True / False)
+        self.wind_roll_key = None  # corps de la sortie tirée
+        self.wind_out_since = 0.0  # dernier instant passé dehors
         self.use_edsm = True
         self.loading = False
         # Installation abandonnée : on est sur le site (journal) ; les sons ne jouent que hors du vaisseau
@@ -546,6 +694,7 @@ class SoundEngine:
         self.site_until = 0.0
         self.off_ship = False      # d'après le journal, quand Status.json ne le dit pas
         self.flags2 = 0            # champ Flags2 de Status.json (à pied), fourni par le mod
+        self.station_type = ""     # StationType du journal (station d'amarrage), fourni par le mod
         self.site_names = set()
         self.site_names_scan = 0.0
         self.amb_files, self.amb_bad = [], set()
@@ -559,7 +708,7 @@ class SoundEngine:
         self.pool = queue.Queue(maxsize=6)
         self.pool_muffle = None
         self.muffle = 0.6
-        self.loop_vol = {"cockpit": 0.0, "hangar": 0.0, "warning": 0.0, "site": 0.0}
+        self.loop_vol = {"cockpit": 0.0, "hangar": 0.0, "warning": 0.0, "site": 0.0, "scoop": 0.0}
         self.radio_until = 0.0
         self.radio_cut = False
         self.radio_fading = False
@@ -624,7 +773,11 @@ class SoundEngine:
                 "warning": self._to_sound(s.warning_loop(), 0.2),
                 "hangar": self._to_sound(s.hangar_loop()),
                 "site": self._to_sound(s.wind_loop()),
+                "scoop": self._to_sound(s.scoop_loop()),
+                "engine_start": self._to_sound(s.engine_start()),
+                "engine_stop": self._to_sound(s.engine_stop()),
                 "thin_wind": [self._to_sound(s.thin_wind(self.synth.rng.uniform(16, 26))) for _ in range(4)],
+                "gusts": [],   # remplies juste après, sans retarder les autres sons
                 "clank": [s.clank() * 0.6 for _ in range(4)],
                 "relay": [s.relay_click() for _ in range(4)],
                 "servo": [s.servo() for _ in range(4)],
@@ -634,6 +787,11 @@ class SoundEngine:
             self.bank = b
             self.wind.synth = b["thin_wind"]
             self.ready = True
+            for i in range(16):   # durées étalées de 1,5 à 10 s, pour chaque côté et chaque force
+                seconds = 1.5 * (10 / 1.5) ** ((i // 2 + s.rng.uniform(0, 1)) / 8)
+                force = float(s.rng.uniform(0, 1))
+                x, curve = s.gust(1 if i % 2 else -1, seconds, force)
+                b["gusts"].append((self._to_sound(x), curve, 1 if i % 2 else -1, force))
         except Exception as e:  # noqa: BLE001 - on ne doit jamais faire tomber le mod pour un son
             self.error = f"génération des sons : {e}"
 
@@ -693,6 +851,26 @@ class SoundEngine:
                 time.sleep(2)
 
     # --- entrées --------------------------------------------------------------
+    def _scoop_rate(self, scooping, now):
+        """Débit d'écopage (t/s) d'après le carburant de Status.json, ramené à une intensité 0..1."""
+        fuel = self.fuel_main
+        if not scooping or fuel is None:
+            self.scoop_fuel = None
+            self.scoop_level += (0.0 - self.scoop_level) * 0.05
+            return
+        if self.scoop_fuel is None:
+            self.scoop_fuel = (now, fuel)
+            self.scoop_level = max(self.scoop_level, 0.6)
+            return
+        t0, f0 = self.scoop_fuel
+        if now - t0 >= 1.0:
+            rate = max(0.0, (fuel - f0) / (now - t0))
+            self.scoop_rate += (rate - self.scoop_rate) * 0.5
+            self.scoop_peak = max(self.scoop_peak * 0.999, self.scoop_rate, 0.05)
+            self.scoop_fuel = (now, fuel)
+        target = min(1.0, self.scoop_rate / self.scoop_peak) if self.scoop_peak else 0.6
+        self.scoop_level += (max(0.25, target) - self.scoop_level) * 0.1
+
     # --- vent planétaire : atmosphère des corps -------------------------------
     def _body_event(self, name, event):
         if "StarSystem" in event:
@@ -780,6 +958,64 @@ class SoundEngine:
                     self.atmo.update({k: v for k, v in found.items() if k not in self.atmo})
                 return
 
+    # --- rafales en vol atmosphérique -----------------------------------------
+    def atmosphere_here(self):
+        """Vrai si le corps survolé a une atmosphère connue."""
+        return bool(self._atmosphere(self.status_body or self.body))
+
+    def play_gust(self, cfg, strength):
+        """Joue une rafale. Renvoie (courbe 0..1 à GUST_RATE points/s, côté) même si le son est coupé, sinon None."""
+        if not (self.ok and self.ready):
+            return None
+        own = [(self.gust_files.snd[p], *self.gust_curves[p], None) for p in self.gust_files.files
+               if p in self.gust_files.snd and p in self.gust_curves]
+        choices = own or list(self.bank["gusts"])
+        if not choices:
+            return None
+        choices = [c for c in choices if c[0] is not self.gust_last] or choices
+        if not own:   # timbre accordé à la violence tirée ; la durée reste au hasard
+            choices = sorted(choices, key=lambda c: abs(c[3] - min(1.0, strength)))[:6]
+        pick = random.choice(choices)
+        self.gust_last = pick[0]
+        sc = cfg.get("sound", {})
+        gc = sc.get("gusts", {})
+        on = sc.get("enabled", True) and gc.get("enabled", True)
+        volume = float(sc.get("master", 0.7)) * float(gc.get("volume", 0.6)) * strength if on else 0.0
+        if volume > 0:
+            ch = self._free_channel()
+            if ch is not None:
+                ch.play(pick[0])
+                ch.set_volume(min(1.0, volume))
+                self.gust_until = time.monotonic() + pick[0].get_length()
+        return pick[1], pick[2]
+
+    def _prepare_gust(self, snd):
+        """Fichier perso : garde le passage le plus fort (8 s au plus), l'étouffe comme à travers la coque
+        et en tire la courbe de force que suivra la secousse."""
+        x = pygame.sndarray.array(snd).astype(np.float64) / 32768.0
+        x = np.stack([x, x], axis=1) if x.ndim == 1 else x[:, :2]
+        step = max(1, self.sr // GUST_RATE)
+
+        def level(a):
+            m = len(a) // step
+            e = np.sqrt((a[:m * step].reshape(m, step, 2) ** 2).mean(axis=(1, 2)))
+            return np.convolve(e, np.ones(9) / 9, "same")
+        size = 8 * self.sr
+        if len(x) > size:
+            start = int(np.clip(int(level(x).argmax()) * step - 3 * self.sr, 0, len(x) - size))
+            x = x[start:start + size]
+        x = np.stack([bandpass(x[:, c], self.sr, 30, 1200) for c in range(2)], axis=1)
+        n = len(x)
+        fade_in, fade_out = min(n // 4, int(0.5 * self.sr)), min(n // 3, int(1.5 * self.sr))
+        x[:fade_in] *= np.linspace(0, 1, fade_in)[:, None]
+        x[n - fade_out:] *= np.linspace(1, 0, fade_out)[:, None]
+        x = normalize(x, 0.85)
+        curve = level(x)
+        curve = np.clip(curve / max(1e-6, curve.max()), 0, 1)
+        head = x[:max(1, n // 2)]
+        side = 1 if (head[:, 1] ** 2).sum() >= (head[:, 0] ** 2).sum() else -1
+        return self._to_sound(x), (curve, side)
+
     def _known_site(self, name):
         """Nom d'une base abandonnée connue (liste intégrée + sons/abandonne/bases.txt)."""
         now = time.monotonic()
@@ -801,7 +1037,10 @@ class SoundEngine:
 
     def _site_event(self, name, event, now):
         """Installation abandonnée : début et fin du site d'après le journal."""
-        if name == "ApproachSettlement":
+        system = str(event.get("StarSystem") or self.system).lower()
+        if name in DYNASTY_EVENTS and system in DYNASTY_SYSTEMS:
+            self._start_site(str(event.get("Name") or event.get("NearestDestination") or "") or "Project Dynasty", now)
+        elif name == "ApproachSettlement":
             sname = str(event.get("Name", ""))
             if "MarketID" not in event and not sname.startswith("$"):
                 self._start_site(sname, now)   # installation sans marché ni faction : abandonnée
@@ -820,8 +1059,20 @@ class SoundEngine:
 
     def on_event(self, name, event):
         now = time.monotonic()
+        if name == "FuelScoop":
+            self.scoop_until = now + 8.0   # sans Status.json : l'événement arrive toutes les 5 t environ
         self._site_event(name, event, now)
         self._body_event(name, event)
+        # Moteurs : arrêt à l'amarrage (et à l'atterrissage planétaire si l'option est active),
+        # démarrage au décollage
+        if name == "Docked":
+            self.engine_pending.append(("stop", False))
+        elif name == "Undocked":
+            self.engine_pending.append(("start", False))
+        elif name == "Touchdown" and event.get("PlayerControlled", True):
+            self.engine_pending.append(("stop", True))
+        elif name == "Liftoff" and event.get("PlayerControlled", True):
+            self.engine_pending.append(("start", True))
         if name in RADIO_CUT_EVENTS:
             self.radio_until = 0.0
             self.radio_cut = True
@@ -883,8 +1134,13 @@ class SoundEngine:
                 self.amb_next = now
                 self.next_mech = now + 1.5
                 self.cockpit_spots.next = now + 2.0  # un son ponctuel pendant l'écoute
+            if cat == "scoop":
+                self.scoop_level = 1.0
             if cat == "wind":
                 self.wind.next = now
+            if cat == "engines":
+                self.engine_pending.append(("start", None))   # None = test : toujours joué
+                self.engine_test_stop = now + 8.0
             if cat == "abandoned":
                 self.site_spots.next = now + 2.0
                 self.next_creak = now + 2.0
@@ -965,7 +1221,10 @@ class SoundEngine:
             synth_vol = master * float(cc.get("synth_volume", 0.4)) if cc.get("enabled", True) and on else 0.0
         else:
             synth_vol = vol("cockpit")
-        cockpit_on = (in_ship or testing["cockpit"]) and vol("cockpit") > 0
+        # À quai, moteurs et systèmes sont éteints : ambiance cockpit et alertes en pause (fondu),
+        # reprise au décollage.
+        systems_on = in_ship and not docked
+        cockpit_on = (systems_on or testing["cockpit"]) and vol("cockpit") > 0
         self._loop(self.CH_COCKPIT, "cockpit", synth_vol * 0.6 if cockpit_on and synth_on else 0.0, dt)
         self._ambiance_files(cockpit_on and bool(self.amb_files), vol("cockpit"), float(cc.get("gap_s", 4.0)), now)
         rng = self.synth.rng
@@ -986,6 +1245,29 @@ class SoundEngine:
         self.site_layers.update(site_on, vol("abandoned"), dt, now, rng)
         self.site_spots.update(site_on, vol("abandoned"), float(ac.get("spot_interval_s", 20.0)),
                                now, rng, self._free_channel)
+        # Écopage de carburant : intensité selon le débit
+        sc_cfg = cat["scoop"]
+        if has_status:
+            # L'indicateur du jeu reste allumé tant que l'écope est en position, même réservoir plein
+            # (débit 0,00/s) : on n'écope réellement que si le carburant monte.
+            flag = bool(flags & (1 << F_SCOOPING))
+            fuel = self.fuel_main
+            if flag and fuel is not None and self.scoop_prev is not None and fuel > self.scoop_prev + 1e-4:
+                self.scoop_gain_t = now
+            self.scoop_prev = fuel
+            scooping = flag and now - self.scoop_gain_t < 2.5
+        else:
+            scooping = now < self.scoop_until
+        self._scoop_rate(scooping, now)
+        scoop_on = (scooping or testing["scoop"]) and vol("scoop") > 0
+        follow = float(sc_cfg.get("rate_follow", 0.7))   # 0 = volume fixe, 1 = suit entièrement le débit
+        level = 1.0 if testing["scoop"] and not scooping else self.scoop_level
+        scoop_vol = vol("scoop") * ((1 - follow) + follow * level)
+        scoop_files = bool(self.scoop_layers.files)
+        self._loop(CH_SCOOP, "scoop", scoop_vol * 0.8 if scoop_on and not scoop_files else 0.0, dt)
+        self.scoop_layers.update(scoop_on, scoop_vol, dt, now, rng)
+        if scoop_on:
+            active.append("scoop")
         # Vent planétaire : à pied, à l'extérieur, sur une planète à atmosphère
         wc = cat["wind"]
         self.use_edsm = bool(wc.get("edsm", True))
@@ -996,10 +1278,19 @@ class SoundEngine:
                    and (bool(f2 & (1 << F2_EXTERIOR)) or not self.exterior_seen))
         body = self.status_body or self.body
         atmo = self._atmosphere(body) if outside else None
-        wind_on = ((outside and bool(atmo)) or testing["wind"]) and vol("wind") > 0
+        # Pas de vent à chaque sortie : un tirage par sortie (≈ 3 fois sur 5 par défaut).
+        # Une sortie = arrivée dehors sur un autre corps, ou après plus de 2 min à l'intérieur.
+        if outside and atmo:
+            if self.wind_roll is None or body != self.wind_roll_key or now - self.wind_out_since > 120.0:
+                self.wind_roll = rng.random() < float(wc.get("chance", 0.6))
+                self.wind_roll_key = body
+            self.wind_out_since = now
+        wind_on = ((outside and bool(atmo) and self.wind_roll) or testing["wind"]) and vol("wind") > 0
         self.wind.update(wind_on, vol("wind"), float(wc.get("fade_s", 6.0)), dt, now, rng)
         if wind_on:
             active.append("wind")
+        if now < self.gust_until:   # déclenchées par le mod, en même temps que la secousse
+            active.append("gusts")
         if site_on:
             active.append("abandoned")
             if not site_files and now >= self.next_creak:
@@ -1012,12 +1303,37 @@ class SoundEngine:
                 self._play_oneshot(random.choice(self.bank[kind]), synth_vol * 0.55)
                 self.next_mech = now + self.synth.rng.uniform(6, 22)
         # Hangar
-        hangar_on = (docked or testing["hangar"]) and vol("hangar") > 0
+        big_hall = self.station_type.replace(" ", "").lower() in HANGAR_STATIONS
+        hangar_on = ((docked and big_hall) or testing["hangar"]) and vol("hangar") > 0
         self._loop(self.CH_HANGAR, "hangar", vol("hangar") * 0.7 if hangar_on else 0.0, dt)
         if hangar_on:
             active.append("hangar")
+        # Moteurs : démarrage / arrêt (sons perso de sons/moteurs/demarrage et /arret, sinon synthétisés)
+        ec = cat["engines"]
+        if self.engine_test_stop and now >= self.engine_test_stop:
+            self.engine_test_stop = 0.0
+            self.engine_pending.append(("stop", None))
+        while self.engine_pending:
+            kind, planet = self.engine_pending.pop(0)
+            if vol("engines") <= 0 or (planet and not ec.get("planet", False)) or (planet is not None and kind == self.engine_last):
+                continue
+            self.engine_last = kind
+            grp = self.eng_start if kind == "start" else self.eng_stop
+            files = [p for p in grp.files if p in grp.snd]
+            if files:
+                p = random.choice([f for f in files if f != grp.last] or files)
+                snd, grp.last = grp.snd[p], p
+            else:
+                snd = self.bank["engine_" + kind]
+            ch = self._free_channel()
+            if ch is not None:
+                ch.play(snd)
+                ch.set_volume(vol("engines"))
+                self.engine_play_until = now + snd.get_length()
+        if now < getattr(self, "engine_play_until", 0.0):
+            active.append("engines")
         # Alertes de fond
-        alerts_on = (in_ship or testing["alerts"]) and vol("alerts") > 0
+        alerts_on = (systems_on or testing["alerts"]) and vol("alerts") > 0
         warn_on = alerts_on and (danger or testing["alerts"])
         self._loop(self.CH_WARNING, "warning", vol("alerts") * 0.35 if warn_on else 0.0, dt)
         if alerts_on:
@@ -1106,6 +1422,37 @@ class SoundEngine:
         elif self.amb_playing:
             music.set_volume(volume)
 
+    def _seamless_sound(self, snd, fade):
+        """Boucle d'un fichier sans couture : silence retiré, fin fondue dans le début."""
+        try:
+            raw = pygame.sndarray.array(snd)
+            x = trim_silence(raw.astype(np.float64) / 32768.0)
+            sr = pygame.mixer.get_init()[0]
+            k = min(fade, len(x) / sr / 4)          # fondu au plus du quart de la durée
+            if k < 0.05:
+                return snd
+            y = seamless(x, sr, k, power=True)
+            arr = np.clip(y * 32768.0, -32768, 32767).astype(raw.dtype)
+            return pygame.sndarray.make_sound(np.ascontiguousarray(arr))
+        except Exception:   # format inattendu : boucle telle quelle
+            return snd
+
+    def _faded_sound(self, snd, fade):
+        """Son court sans fin brusque : silence final retiré, fondu de fermeture (au plus 40 % de la durée)."""
+        try:
+            raw = pygame.sndarray.array(snd)
+            x = trim_silence(raw.astype(np.float64) / 32768.0)
+            sr = pygame.mixer.get_init()[0]
+            k = int(min(fade, 0.4 * len(x) / sr) * sr)
+            if k < 2:
+                return snd
+            w = np.cos(np.linspace(0, np.pi / 2, k)) ** 2
+            x[-k:] *= w[:, None] if x.ndim == 2 else w
+            arr = np.clip(x * 32768.0, -32768, 32767).astype(raw.dtype)
+            return pygame.sndarray.make_sound(np.ascontiguousarray(arr))
+        except Exception:   # format inattendu : son tel quel
+            return snd
+
     def _load_ambiance(self):
         """Charge en mémoire les boucles et les sons courts (thread : le décodage peut être lent)."""
         try:
@@ -1114,7 +1461,14 @@ class SoundEngine:
                     if p in g.snd or p in self.amb_bad:
                         continue
                     try:
-                        g.snd[p] = pygame.mixer.Sound(p)
+                        snd = pygame.mixer.Sound(p)
+                        if g is self.gust_files:
+                            snd, self.gust_curves[p] = self._prepare_gust(snd)
+                        if getattr(g, "seam", 0.0) > 0.0:
+                            snd = self._seamless_sound(snd, g.seam)
+                        if getattr(g, "fade_out", 0.0) > 0.0:
+                            snd = self._faded_sound(snd, g.fade_out)
+                        g.snd[p] = snd
                     except pygame.error as e:
                         self.amb_bad.add(p)
                         self.error = f"ambiance : {os.path.basename(p)} illisible ({e})"
@@ -1132,6 +1486,10 @@ class SoundEngine:
                 "site": self.site_name if self.site else "",
                 "site_layers": len(self.site_layers.files), "site_spots": len(self.site_spots.files),
                 "wind_files": len(self.wind.files),
+                "gust_files": len(self.gust_files.files),
+                "scoop_files": len(self.scoop_layers.files),
+                "engine_files": [len(self.eng_start.files), len(self.eng_stop.files)],
+                "scoop_rate": round(self.scoop_rate, 3), "scoop_level": round(self.scoop_level, 2),
                 "wind_body": self.status_body or self.body,
                 "wind_atmo": self._atmo_label(),
                 "ambiance_now": os.path.basename(self.amb_playing) if self.amb_playing else ""}

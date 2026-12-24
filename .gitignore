@@ -6,6 +6,7 @@ EliteHeadMotion/
 config.json
 profiles.json
 atmospheres.json
+npclient_backup.json
 .DS_Store
 
 # Outil de compilation local

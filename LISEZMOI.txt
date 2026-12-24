@@ -52,6 +52,7 @@ En haut de la page de réglages, la liste déroulante
   - Tobii Eye Tracker (via OpenTrack)
   - TrackIR (via OpenTrack)
   - Autre tracker : webcam, smartphone... (via OpenTrack)
+  - Bruitages seulement (head tracking natif : TrackIR, Tobii...)
 
 Cliquez sur le bouton "?" à côté de la liste : il affiche la
 mise en place pas à pas pour le mode choisi (OpenTrack,
@@ -60,6 +61,10 @@ tout de suite, sans relancer le mod.
 
 En résumé :
   - Sans head tracker : OpenTrack installé mais PAS lancé.
+  - Bruitages seulement : le mod ne touche pas à la vue, seuls
+    les bruitages sont actifs. Le logiciel TrackIR (ou Tobii
+    Game Hub) peut tourner normalement ; OpenTrack n'est pas
+    nécessaire. Après un changement de mode, relancez Elite.
   - Avec un tracker : dans OpenTrack, entrée = votre tracker,
     sortie = "UDP over network", adresse 127.0.0.1,
     port 5555. Puis cliquez sur Start.
@@ -101,7 +106,7 @@ la touche :
   - Pause : touche Pause/Attn par défaut
 
 Si la manette des gaz a un zéro au centre (marche arrière),
-cochez "Gaz avec zéro au centre" dans la section Secousses.
+cochez "Gaz avec zéro au centre" dans cette même section.
 
 
 ------------------------------------------------------------
@@ -145,7 +150,9 @@ jeu et suivent l'état du vaisseau :
                       moteurs arrêtés sur le pad. Courtes
                       transmissions quand un autre vaisseau
                       t'envoie un message.
-  AMBIANCE HANGAR     machinerie et annonces lointaines à quai
+  AMBIANCE HANGAR     machinerie et annonces lointaines à quai (Coriolis, Orbis,
+                      Ocellus, Dodec, base astéroïde ; pas les avant-postes ni
+                      les stations planétaires)
 
 Chaque catégorie s'active ou se coupe séparément, avec son
 volume et un bouton "Écouter" pour l'essayer.

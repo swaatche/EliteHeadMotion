@@ -135,6 +135,12 @@
   .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
   .lang button { border: 0; border-radius: 0; padding: 6px 9px; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel2); }
   .lang button.on { background: var(--accent); color: #1a0d00; }
+  .fine { margin-bottom: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 0 16px; }
+  .fine > summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+  .fine > summary small { margin-left: 10px; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .theme { border-top: 1px solid var(--line); padding: 0 0 4px; }
+  .theme > summary { cursor: pointer; padding: 11px 0; }
+  .theme[open] { padding-bottom: 14px; }
   .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
   .preset { text-align: left; padding: 12px; border-radius: 8px; }
   .preset b { display: block; font-size: 15px; margin-bottom: 2px; }
@@ -244,6 +250,27 @@ const EN = {
   'Position de tête reçue d’OpenTrack.': 'Head position received from OpenTrack.',
   'Rien reçu : OpenTrack lancé (Start), sortie UDP 127.0.0.1:{port} ?': 'Nothing received: is OpenTrack started (Start), output UDP 127.0.0.1:{port}?',
   'Sans head tracker (vue fixe)': 'No head tracker (fixed view)', 'Sans head tracker': 'No head tracker',
+  'Bruitages seulement (head tracking natif : TrackIR, Tobii…)': 'Sounds only (native head tracking: TrackIR, Tobii…)',
+  'Bruitages seulement': 'Sounds only',
+  'Le mod ne touche pas à la vue : seuls les bruitages sont actifs. Le head tracking natif (logiciel TrackIR, Tobii Game Hub…) reste utilisable.':
+    'The mod leaves the view alone: only the sounds are active. Native head tracking (TrackIR software, Tobii Game Hub…) remains usable.',
+  'Le head tracking natif peut rester actif : le mod n’envoie rien à la vue.': 'Native head tracking may stay active: the mod sends nothing to the view.',
+  'OpenTrack n’est pas nécessaire : le laisser fermé.': 'OpenTrack is not needed: leave it closed.',
+  'Lancer le logiciel TrackIR de NaturalPoint (ou Tobii Game Hub), <b>puis</b> Elite.': 'Start NaturalPoint’s TrackIR software (or Tobii Game Hub), <b>then</b> Elite.',
+  'Lancer le mod quand on veut : les bruitages suivent le journal du jeu.': 'Start the mod at any time: the sounds follow the game journal.',
+  'Régler les sons dans l’onglet <b>Bruitages</b>.': 'Adjust the sounds in the <b>Sound effects</b> tab.',
+  'Si un mode avec effets de caméra a déjà été utilisé, le mod rend au logiciel TrackIR l’emplacement de sa DLL. Après un changement de mode, relancer Elite : le jeu ne recharge le TrackIR qu’à son démarrage.':
+    'If a mode with camera effects was used before, the mod gives the TrackIR DLL location back to the TrackIR software. After changing mode, restart Elite: the game only loads TrackIR at startup.',
+  'Natif (logiciel TrackIR, Tobii Game Hub…) : le mod ne touche pas à la vue.': 'Native (TrackIR software, Tobii Game Hub…): the mod leaves the view alone.',
+  'Mouvements de tête et secousses désactivés : la vue reste au head tracking natif. Les réglages des sons sont dans l’onglet Bruitages.':
+    'Head motion and shakes disabled: the view stays with native head tracking. Sound settings are in the Sound effects tab.',
+  'La vue n’est pas touchée par le mod.': 'The mod does not touch the view.',
+  'Emplacement d’origine du TrackIR rendu au logiciel NaturalPoint : relancer Elite si le jeu tourne déjà.': 'Original TrackIR location given back to the NaturalPoint software: restart Elite if the game is already running.',
+  'Introuvable : les bruitages ne savent pas quand jouer. Renseigner journal_dir dans config.json.': 'Not found: the sounds cannot tell when to play. Set journal_dir in config.json.',
+  'Les événements du jeu pilotent les bruitages.': 'Game events drive the sounds.',
+  'Pas aux commandes (menu, SRV ou à pied ?).': 'Not at the controls (menu, SRV or on foot?).',
+  'Moteur de sons prêt.': 'Sound engine ready.', 'Moteur de sons indisponible.': 'Sound engine unavailable.',
+  '● Bruitages actifs': '● Sounds active', '● Bruitages inactifs': '● Sounds inactive', 'Vue non modifiée': 'View untouched',
   'Aucun matériel : la vue part du centre et le mod y ajoute ses effets.': 'No hardware: the view starts from the centre and the mod adds its effects.',
   'OpenTrack doit être <b>installé</b>, mais <b>pas lancé</b> (s’il tourne, le fermer).': 'OpenTrack must be <b>installed</b> but <b>not running</b> (close it if it is).',
   'Lancer le mod, <b>puis</b> Elite. Le bandeau « Effets actifs dans le jeu » doit passer au vert.': 'Start the mod, <b>then</b> Elite. The “Effects active in game” banner should turn green.',
@@ -286,6 +313,18 @@ const EN = {
   'Tout en douceur, secousses à peine perceptibles.': 'Very gentle, barely noticeable shakes.', 'Discret et réaliste, secousses légères.': 'Subtle and realistic, light shakes.',
   'Bien perceptible, sans gêner la visée.': 'Clearly noticeable, without spoiling your aim.', 'Réglage actuel : personnalisé.': 'Current setting: custom.',
   // Sections
+  'Mouvements et secousses': 'Motion and shakes',
+  'Cinq curseurs liés : chacun pilote un ensemble d’effets en gardant leurs proportions. 100 % = réglages fins tels quels, 0 % = coupé (sauf le poids).':
+    'Five linked sliders: each drives a set of effects and keeps their proportions. 100% = fine settings as they are, 0% = off (except weight).',
+  'Intensité générale (%)': 'Overall intensity (%)', 'Tout à la fois : virages, accélérations et secousses.': 'Everything at once: turns, acceleration and shakes.',
+  'Virages (%)': 'Turns (%)', 'Regard dans le virage, inertie, roulis et force centrifuge.': 'Look into turns, inertia, roll and centrifugal force.',
+  'Accélérations (%)': 'Acceleration (%)', 'Gaz, freinages, propulseurs et poussée du boost.': 'Throttle, braking, thrusters and boost kick.',
+  'Secousses (%)': 'Shakes (%)', 'Chocs, sauts, moteur, boost, train d’atterrissage, nuages et rafales.': 'Impacts, jumps, engine, boost, landing gear, clouds and gusts.',
+  'Poids du vaisseau (%)': 'Ship weight (%)',
+  'Bas = chasseur vif et sec, haut = gros cargo lent et lourd. Règle ensemble la réponse, la souplesse du corps, la fluidité du regard et la vibration.':
+    'Low = sharp, nimble fighter, high = big, slow, heavy freighter. Sets response, body softness, look smoothness and vibration together.',
+  'Tout remettre à 100 %': 'Reset all to 100%', 'Réglages fins': 'Fine settings', 'Valeurs détaillées derrière les curseurs principaux.': 'Detailed values behind the main sliders.',
+  'Vitesses de rotation du vaisseau, manche à fond.': 'Ship rotation speeds at full stick.',
   'Ressenti général': 'General feel', 'Réaction de la tête et du cou.': 'How your head (and neck) reacts.',
   'Mouvements de pilotage': 'Flight motion', 'Coupe inertie et regard dans le virage (les secousses restent).': 'Turns off inertia and look-into-turn (shakes remain).',
   'Raideur du cou': 'Neck stiffness', 'Plus haut = la tête réagit plus vite.': 'Higher = the head reacts faster.', 'Amortissement': 'Damping', 'Plus haut = moins de rebond.': 'Higher = less bounce.',
@@ -342,7 +381,16 @@ const EN = {
   'Interdiction subie': 'Interdicted', 'Atterrissage': 'Touchdown', 'Décollage': 'Liftoff', 'Amarrage': 'Docking', 'Destruction du vaisseau': 'Ship destroyed',
   'Train d’atterrissage (sortie / rentrée)': 'Landing gear (deploy / retract)', 'Trappe de récupération (ouverture / fermeture)': 'Cargo scoop (open / close)',
   'Charge du FSD': 'FSD charging', 'Tunnel d’hyperespace': 'Hyperspace tunnel', 'Supercroisière': 'Supercruise', 'Surchauffe': 'Overheating',
-  'Interdiction en cours': 'Being interdicted', 'En danger': 'In danger',
+  'Interdiction en cours': 'Being interdicted', 'En danger': 'In danger', 'Dans un nuage': 'In a cloud', 'Rafale de vent': 'Wind gust',
+  'Rafales de vent': 'Wind gusts', 'En vol dans l’atmosphère d’une planète. 0 = son seul.': 'In flight in a planet’s atmosphere. 0 = sound only.',
+  'Intervalle moyen entre deux rafales (s)': 'Average time between gusts (s)', 'Deux fois plus fréquentes dans un nuage.': 'Twice as frequent inside a cloud.',
+  'Rafales en vol': 'In-flight gusts',
+  'Bourrasques contre la coque pendant le vol dans l’atmosphère d’une planète, avec une secousse qui suit le son. Durée et violence au hasard, plus fortes près du sol, absentes au-dessus de 30 km environ. Vaisseau posé : le son seul. Écouter en joue une au hasard, avec la secousse.':
+    'Gusts hitting the hull while flying in a planet’s atmosphere, with a shake that follows the sound. Random length and violence, stronger near the ground, absent above about 30 km. Landed ship: sound only. Listen plays a random one, with the shake.',
+  'Sons perso (.wav, .ogg, .mp3, .flac) dans sons/rafales : le passage le plus fort est gardé (8 s au plus) et étouffé comme à travers la coque. Dossier vide : rafales synthétisées. Force et fréquence des secousses : onglet Caméra, Réglages fins, Secousses.':
+    'Your own sounds (.wav, .ogg, .mp3, .flac) in sons/rafales: the loudest part is kept (8 s at most) and muffled as if through the hull. Empty folder: synthesised gusts. Shake strength and frequency: Camera tab, Fine settings, Shakes.',
+  'Fichiers trouvés dans sons/rafales : {n}': 'Files found in sons/rafales: {n}',
+  'Turbulence dans les nuages': 'Cloud turbulence', 'Avec ED Atmospheres et sa sonde de nuages. 0 = désactivé.': 'Requires ED Atmospheres and its cloud probe. 0 = off.',
   // Commandes
   'Détecter': 'Detect', 'Appuyer…': 'Press…', 'Bouger l’axe…': 'Move the axis…', 'Effacer': 'Clear', 'inverser': 'invert', '(absent)': '(missing)',
   'Aucun périphérique détecté par le script.': 'No device detected by the mod.',
@@ -358,22 +406,35 @@ const EN = {
   'Bruitages activés': 'Sound effects enabled', 'Volume général': 'Master volume', 'Activé': 'Enabled', 'Volume': 'Volume',
   '▶ Écouter': '▶ Listen', '● en cours': '● playing',
   'Ambiance cockpit': 'Cockpit ambience',
-  'Sons d’ambiance à bord, en couches : boucles superposées (sons/ambiance/boucles), sons courts joués au hasard par-dessus (sons/ambiance/ponctuels) et longues pistes lues l’une après l’autre (sons/ambiance). Dossiers vides : ambiance synthétisée (support vie, ventilation, relais, servos).':
-    'Ambient sounds aboard, in layers: overlapping loops (sons/ambiance/boucles), short sounds played at random on top (sons/ambiance/ponctuels) and long tracks played one after another (sons/ambiance). Empty folders: synthesised ambience (life support, ventilation, relays, servos).',
+  'Sons d’ambiance à bord, en couches : boucles superposées (sons/ambiance/boucles), sons courts joués au hasard par-dessus (sons/ambiance/ponctuels) et longues pistes lues l’une après l’autre (sons/ambiance). Dossiers vides : ambiance synthétisée (support vie, ventilation, relais, servos). En pause à quai (moteurs et systèmes éteints).':
+    'Ambient sounds aboard, in layers: overlapping loops (sons/ambiance/boucles), short sounds played at random on top (sons/ambiance/ponctuels) and long tracks played one after another (sons/ambiance). Empty folders: synthesised ambience (life support, ventilation, relays, servos). Paused while docked (engines and systems off).',
   'Pause entre deux pistes (s)': 'Pause between tracks (s)', 'Silence moyen entre deux longues pistes de sons/ambiance.': 'Average silence between two long tracks from sons/ambiance.',
   'Intervalle des sons ponctuels (s)': 'One-shot sound interval (s)', 'Temps moyen entre deux sons de sons/ambiance/ponctuels.': 'Average time between two sounds from sons/ambiance/ponctuels.',
   'Boucles : {l} · ponctuels : {s} · pistes : {n}': 'Loops: {l} · one-shots: {s} · tracks: {n}',
   'Installation abandonnée': 'Abandoned settlement',
   'Vent planétaire': 'Planetary wind',
+  'Écopage de carburant': 'Fuel scooping',
+  'Moteurs': 'Engines', 'Turbines qui montent en régime au décollage et retombent à l’amarrage (après le verrouillage sur le pad).': 'Turbines spooling up on take-off and winding down when docking (once locked on the pad).',
+  'Aussi sur les planètes': 'On planets too', 'Arrêt à l’atterrissage, démarrage au décollage planétaire.': 'Shutdown on touchdown, start-up on planetary lift-off.',
+  'Sons perso (.wav, .ogg, .mp3, .flac) dans sons/moteurs/demarrage et sons/moteurs/arret : un son pris au hasard à chaque fois. Dossiers vides : sons synthétisés.':
+    'Custom sounds (.wav, .ogg, .mp3, .flac) in sons/moteurs/demarrage and sons/moteurs/arret: one picked at random each time. Empty folders: synthesised sounds.',
+  'Démarrage : {a} fichier(s) · arrêt : {b} fichier(s)': 'Start-up: {a} file(s) · shutdown: {b} file(s)',
+  'Grondement de l’étoile à travers la coque pendant l’écopage de carburant. Plus on s’approche de l’étoile, plus le débit augmente et plus le son est fort.':
+    'The star’s roar through the hull while fuel scooping. The closer to the star, the higher the scoop rate and the louder the sound.',
+  'Suivi du débit': 'Follow scoop rate', '0 = volume constant, 1 = le volume suit entièrement le débit d’écopage.': '0 = constant volume, 1 = volume fully follows the scoop rate.',
+  'Sons perso (.wav, .ogg, .mp3, .flac) dans sons/ecopage : des boucles, toutes jouées ensemble pendant l’écopage. Dossier vide : grondement synthétisé.':
+    'Custom sounds (.wav, .ogg, .mp3, .flac) in sons/ecopage: loops, all played together while scooping. Empty folder: synthesised roar.',
+  'Fichiers trouvés dans sons/ecopage : {n}': 'Files found in sons/ecopage: {n}', ' — débit : {r} t/s': ' — rate: {r} t/s',
   'Vent sur les planètes à atmosphère, uniquement à pied et à l’extérieur. Les morceaux s’enchaînent avec des fondus d’ouverture et de fermeture qui se chevauchent. L’atmosphère vient des scans du journal ; pour une planète jamais scannée, elle peut être demandée à EDSM.':
     'Wind on planets with an atmosphere, only on foot and outdoors. Pieces follow one another with overlapping fade-ins and fade-outs. The atmosphere comes from journal scans; for a planet never scanned, it can be looked up on EDSM.',
+  'Probabilité de vent': 'Wind probability', 'Chance d’avoir du vent à chaque sortie (0,6 = environ 3 fois sur 5).': 'Chance of wind on each outing (0.6 = about 3 times out of 5).',
   'Durée des fondus (s)': 'Fade length (s)', 'Plus long = transitions plus douces entre les morceaux.': 'Longer = smoother transitions between pieces.',
   'Chercher l’atmosphère sur EDSM': 'Look up the atmosphere on EDSM', 'Pour une planète jamais scannée (connexion internet).': 'For a planet never scanned (internet connection).',
   'Sons perso (.wav, .ogg, .mp3, .flac) dans sons/vent : des morceaux de 15 à 60 s, joués au hasard et fondus les uns dans les autres. Dossier vide : vent synthétisé.':
     'Custom sounds (.wav, .ogg, .mp3, .flac) in sons/vent: pieces of 15 to 60 s, played at random and faded into one another. Empty folder: synthesised wind.',
   'Fichiers trouvés dans sons/vent : {n}': 'Files found in sons/vent: {n}', 'atmosphère inconnue': 'unknown atmosphere', 'sans atmosphère': 'no atmosphere',
-  'Vent qui siffle dans les structures et métal qui grince, uniquement hors du vaisseau (en SRV ou à pied) sur une installation abandonnée : installation sans marché, base connue (INRA, Dav’s Hope…) ou journal de données abandonné scanné. S’arrête en repartant en supercroisière.':
-    'Wind whistling through structures and creaking metal, only outside the ship (in the SRV or on foot) at an abandoned settlement: a settlement with no market, a known base (INRA, Dav’s Hope…) or after scanning an abandoned data log. Stops when leaving in supercruise.',
+  'Vent qui siffle dans les structures et métal qui grince, uniquement hors du vaisseau (en SRV ou à pied) sur une installation abandonnée : installation sans marché, base connue (INRA, Project Dynasty, Dav’s Hope…) ou journal de données abandonné scanné. S’arrête en repartant en supercroisière.':
+    'Wind whistling through structures and creaking metal, only outside the ship (in the SRV or on foot) at an abandoned settlement: a settlement with no market, a known base (INRA, Project Dynasty, Dav’s Hope…) or after scanning an abandoned data log. Stops when leaving in supercruise.',
   'Temps moyen entre deux sons de sons/abandonne/ponctuels.': 'Average time between two sounds from sons/abandonne/ponctuels.',
   'Sons perso (.wav, .ogg, .mp3, .flac) : sons/abandonne/boucles (joués ensemble) et sons/abandonne/ponctuels (au hasard). Dossiers vides : vent synthétisé. Bases supplémentaires : un nom par ligne dans sons/abandonne/bases.txt.':
     'Custom sounds (.wav, .ogg, .mp3, .flac): sons/abandonne/boucles (played together) and sons/abandonne/ponctuels (at random). Empty folders: synthesised wind. Extra bases: one name per line in sons/abandonne/bases.txt.',
@@ -384,7 +445,7 @@ const EN = {
   'Formats .wav, .ogg, .mp3 ou .flac. sons/ambiance/boucles : sons qui bouclent proprement (tuyaux, pompe, ventilateur…), tous joués en même temps avec un volume qui varie lentement. sons/ambiance/ponctuels : sons de quelques secondes (valve, déclic…). sons/ambiance : longues pistes, lues en flux.':
     'Formats .wav, .ogg, .mp3 or .flac. sons/ambiance/boucles: sounds that loop cleanly (pipes, pump, fan…), all played at once with a slowly varying volume. sons/ambiance/ponctuels: sounds a few seconds long (valve, click…). sons/ambiance: long tracks, streamed.',
   'Fichiers trouvés dans sons/ambiance : {n}': 'Files found in sons/ambiance: {n}', ' — en cours : ': ' — playing: ',
-  'Alertes de fond': 'Background alerts', 'Bips de console et carillons lointains ; alerte sourde en cas de danger, surchauffe, carburant bas ou interdiction.': 'Distant console beeps and chimes; muffled alarm on danger, overheating, low fuel or interdiction.',
+  'Alertes de fond': 'Background alerts', 'Bips de console et carillons lointains ; alerte sourde en cas de danger, surchauffe, carburant bas ou interdiction. En pause à quai (systèmes éteints).': 'Distant console beeps and chimes; muffled alarm on danger, overheating, low fuel or interdiction. Paused while docked (systems off).',
   'Intervalle moyen (s)': 'Average interval (s)', 'Temps moyen entre deux bips de console.': 'Average time between console beeps.',
   'Radio du contrôle': 'Control radio', 'Échanges radio étouffés sur la fréquence de la station : de la demande d’appontage jusqu’à l’arrêt des moteurs sur le pad, puis du décollage jusqu’à la sortie de la station.': 'Muffled radio exchanges on the station frequency: from the docking request until the engines shut down on the pad, then from take-off until you leave the station.',
   'Étouffement': 'Muffling', 'Plus haut = radio plus lointaine et plus sourde.': 'Higher = more distant, duller radio.',
@@ -394,7 +455,7 @@ const EN = {
   ' — radio muette tant que le dossier est vide.': ' — radio silent while the folder is empty.',
   'Extraits des enregistrements du dossier sons/radio, étouffés comme sur la fréquence de la station : en fond tant que le vaisseau est près d’une station ou d’une installation (arrivée, appontage, décollage, sortie), coupés moteurs arrêtés sur le pad. Courtes transmissions quand un autre vaisseau envoie un message.':
     'Excerpts of your recordings from the sons/radio folder, muffled like the station frequency: in the background the whole time you are near a station or settlement (arrival, docking, take-off, exit), cut when the engines shut down on the pad. Short transmissions when another ship messages you.',
-  'Ambiance hangar': 'Hangar ambience', 'Machinerie, chocs métalliques lointains et annonces réverbérées à quai.': 'Machinery, distant metal clanks and echoing announcements while docked.',
+  'Ambiance hangar': 'Hangar ambience', 'Machinerie, chocs métalliques lointains et annonces réverbérées à quai, uniquement dans les stations à grand hangar : Coriolis, Orbis, Ocellus, Dodec et base astéroïde. Pas dans les avant-postes ni les stations planétaires.': 'Machinery, distant metal clanks and echoing announcements while docked, only in stations with a large hangar: Coriolis, Orbis, Ocellus, Dodec and asteroid base. Not in outposts or planetary stations.',
   'Audio indisponible : ': 'Audio unavailable: ', 'Préparation des sons…': 'Preparing sounds…', 'En cours : ': 'Playing: ',
   'Prêt. Aucun son en cours (hors du vaisseau ou dans les menus).': 'Ready. Nothing playing (out of the ship or in menus).',
   'Enregistrements trouvés dans sons/radio : {n}': 'Recordings found in sons/radio: {n}',
@@ -447,6 +508,7 @@ async function applyPreset(name) {
   cfg.shake.events = d.shake.events; cfg.shake.states = d.shake.states;
   cfg.preset = name;
   if (cfg.profile) profileDirty = true;
+  cfg.mix = d.mix;
   build(); save();
 }
 // --- Profils : ressenti enregistré sous un nom (axes et touches ne sont pas touchés)
@@ -532,6 +594,18 @@ const MODES = {
     ],
     note: 'Si la version d’OpenTrack installée ne reconnaît pas la caméra TrackIR, ce mode ne peut pas l’utiliser : le logiciel NaturalPoint ne peut pas tourner en même temps que le mod.',
   },
+  sound: {
+    label: 'Bruitages seulement (head tracking natif : TrackIR, Tobii…)', name: 'Bruitages seulement',
+    desc: 'Le mod ne touche pas à la vue : seuls les bruitages sont actifs. Le head tracking natif (logiciel TrackIR, Tobii Game Hub…) reste utilisable.',
+    native: 'Le head tracking natif peut rester actif : le mod n’envoie rien à la vue.',
+    steps: [
+      'OpenTrack n’est pas nécessaire : le laisser fermé.',
+      'Lancer le logiciel TrackIR de NaturalPoint (ou Tobii Game Hub), <b>puis</b> Elite.',
+      'Lancer le mod quand on veut : les bruitages suivent le journal du jeu.',
+      'Régler les sons dans l’onglet <b>Bruitages</b>.',
+    ],
+    note: 'Si un mode avec effets de caméra a déjà été utilisé, le mod rend au logiciel TrackIR l’emplacement de sa DLL. Après un changement de mode, relancer Elite : le jeu ne recharge le TrackIR qu’à son démarrage.',
+  },
   other: {
     label: 'Autre tracker : webcam, smartphone… (via OpenTrack)', name: 'Head tracker',
     desc: 'N’importe quel tracker reconnu par OpenTrack pilote la vue, le mod y ajoute ses effets.',
@@ -552,6 +626,7 @@ function trackerCheck() {
   const mode = MODES[live.tracker_mode] ? live.tracker_mode : 'none';
   const name = t(MODES[mode].name), port = cfg ? cfg.tracker_in_port : 5555;
   if (mode === 'none') return ['ok', 'Head tracking', t('Non utilisé : vue fixe + effets du mod.')];
+  if (mode === 'sound') return ['ok', 'Head tracking', t('Natif (logiciel TrackIR, Tobii Game Hub…) : le mod ne touche pas à la vue.')];
   if (live.tracker_error) return ['bad', name, trServer(live.tracker_error) + t(' (changer le port dans Mode d’utilisation).')];
   return live.head_ok ? ['ok', name, t('Position de tête reçue d’OpenTrack.')]
                       : ['warn', name, t('Rien reçu : OpenTrack lancé (Start), sortie UDP 127.0.0.1:{port} ?').replace('{port}', port)];
@@ -580,7 +655,7 @@ function modeCard() {
   const help = el('button', { class: 'helpbtn' + (helpOpen ? ' open' : ''), title: t('Aide pour ce mode') }, '?');
   help.addEventListener('click', () => { helpOpen = !helpOpen; build(); });
   card.append(el('div', { class: 'moderow' }, sel, help), el('p', { class: 'modedesc' }, t(MODES[mode].desc)));
-  if (mode !== 'none') {
+  if (mode !== 'none' && mode !== 'sound') {
     const port = el('input', { type: 'number', min: 1024, max: 65535, step: 1 });
     port.value = cfg.tracker_in_port;
     port.addEventListener('change', () => { const v = parseInt(port.value); if (v >= 1024 && v <= 65535) { cfg.tracker_in_port = v; scheduleSave(); build(); } });
@@ -614,21 +689,28 @@ const EVENT_LABELS = {
 };
 const STATE_LABELS = {
   FsdCharging: 'Charge du FSD', FsdJump: 'Tunnel d’hyperespace', Supercruise: 'Supercroisière',
-  Overheating: 'Surchauffe', BeingInterdicted: 'Interdiction en cours', IsInDanger: 'En danger'
+  Overheating: 'Surchauffe', BeingInterdicted: 'Interdiction en cours', IsInDanger: 'En danger', InCloud: 'Dans un nuage', Gust: 'Rafale de vent'
 };
 
 const SECTIONS = [
-  { title: 'Ressenti général', intro: 'Réaction de la tête et du cou.', rows: [
+  { title: 'Mouvements et secousses', intro: 'Cinq curseurs liés : chacun pilote un ensemble d’effets en gardant leurs proportions. 100 % = réglages fins tels quels, 0 % = coupé (sauf le poids).', main: true, rows: [
+    ['slider', 'mix.intensity', 'Intensité générale (%)', 0, 200, 5, 'Tout à la fois : virages, accélérations et secousses.'],
+    ['slider', 'mix.turns', 'Virages (%)', 0, 200, 5, 'Regard dans le virage, inertie, roulis et force centrifuge.'],
+    ['slider', 'mix.accel', 'Accélérations (%)', 0, 200, 5, 'Gaz, freinages, propulseurs et poussée du boost.'],
+    ['slider', 'mix.shake', 'Secousses (%)', 0, 200, 5, 'Chocs, sauts, moteur, boost, train d’atterrissage, nuages et rafales.'],
+    ['slider', 'mix.weight', 'Poids du vaisseau (%)', 0, 200, 5, 'Bas = chasseur vif et sec, haut = gros cargo lent et lourd. Règle ensemble la réponse, la souplesse du corps, la fluidité du regard et la vibration.'],
+  ]},
+  { title: 'Ressenti général', fine: true, intro: 'Réaction de la tête et du cou.', rows: [
     ['toggle', 'effects_enabled', 'Mouvements de pilotage', 'Coupe inertie et regard dans le virage (les secousses restent).'],
     ['slider', 'spring.stiffness', 'Raideur du cou', 5, 150, 1, 'Plus haut = la tête réagit plus vite.'],
     ['slider', 'spring.damping', 'Amortissement', 1, 40, 0.5, 'Plus haut = moins de rebond.'],
   ]},
-  { title: 'Inertie', intro: 'La tête part à l’opposé quand le vaisseau commence à tourner.', rows: [
+  { title: 'Inertie', fine: true, intro: 'La tête part à l’opposé quand le vaisseau commence à tourner.', rows: [
     ['slider', 'gains.yaw_inertia', 'Lacet', 0, 0.3, 0.005, 'Virage gauche/droite.'],
     ['slider', 'gains.pitch_inertia', 'Tangage', 0, 0.3, 0.005, 'Cabrer / piquer.'],
     ['slider', 'gains.roll_inertia', 'Roulis', 0, 0.15, 0.005, 'Rotation sur l’axe.'],
   ]},
-  { title: 'Regard dans le virage', intro: 'Le pilote regarde là où il veut aller : la tête suit directement le manche, avant même que le vaisseau tourne.', rows: [
+  { title: 'Regard dans le virage', fine: true, intro: 'Le pilote regarde là où il veut aller : la tête suit directement le manche, avant même que le vaisseau tourne.', rows: [
     ['slider', 'look.yaw_deg', 'Regard gauche/droite (°)', 0, 50, 0.5, 'Pivot de la tête, manche à fond en lacet.'],
     ['slider', 'look.pitch_deg', 'Regard haut/bas (°)', 0, 40, 0.5, 'Pivot de la tête, manche à fond en tangage.'],
     ['slider', 'look.roll_to_yaw_deg', 'Regard dans le roulis (°)', -25, 25, 0.5, 'En roulant, la tête tourne vers le côté du virage.'],
@@ -638,11 +720,11 @@ const SECTIONS = [
     ['slider', 'gains.pitch_lookahead', 'Suivi du vaisseau — tangage', 0, 1, 0.01, ''],
     ['slider', 'gains.roll_follow', 'Roulis', -0.3, 0.3, 0.005, 'Négatif = la tête compense l’inclinaison.'],
   ]},
-  { title: 'Forces sur le corps', intro: 'Déplacements de la tête dans le cockpit (cm).', rows: [
+  { title: 'Forces sur le corps', fine: true, intro: 'Déplacements de la tête dans le cockpit (cm).', rows: [
     ['slider', 'gains.lateral_cm', 'Latéral en virage', -0.5, 0.5, 0.01, 'Force centrifuge.'],
     ['slider', 'gains.vertical_cm', 'Vertical en tangage', -0.3, 0.3, 0.01, 'Écrasé dans le siège en cabrant.'],
   ]},
-  { title: 'Accélérations et freinages', intro: 'La tête est poussée pendant toute la prise de vitesse ou le freinage, puis revient quand la vitesse est stable. Changer le signe inverse le sens.', rows: [
+  { title: 'Accélérations et freinages', fine: true, intro: 'La tête est poussée pendant toute la prise de vitesse ou le freinage, puis revient quand la vitesse est stable. Changer le signe inverse le sens.', rows: [
     ['slider', 'linear.surge_cm', 'Avant/arrière (cm)', -20, 20, 0.5, 'Recul en accélérant, avancée en freinant.'],
     ['slider', 'linear.surge_pitch_deg', 'Avant/arrière — bascule de la tête (°)', -8, 8, 0.1, 'Menton qui se lève en accélérant.'],
     ['slider', 'linear.strafe_cm', 'Latéral (cm)', -10, 10, 0.1, 'Tête projetée à l’opposé du strafe.'],
@@ -654,7 +736,7 @@ const SECTIONS = [
     ['slider', 'linear.stiffness', 'Raideur du buste', 5, 80, 1, 'Plus bas = corps plus lourd, balancement plus ample.'],
     ['slider', 'linear.damping', 'Amortissement du buste', 1, 20, 0.5, 'Plus bas = rebond au démarrage et à l’arrêt.'],
   ]},
-  { title: 'Limites', intro: 'Amplitude maximale des mouvements de pilotage.', rows: [
+  { title: 'Limites', fine: true, intro: 'Amplitude maximale des mouvements de pilotage.', rows: [
     ['slider', 'limits.yaw', 'Lacet (°)', 0, 90, 0.5, ''],
     ['slider', 'limits.pitch', 'Tangage (°)', 0, 60, 0.5, ''],
     ['slider', 'limits.roll', 'Roulis (°)', 0, 40, 0.5, ''],
@@ -662,7 +744,7 @@ const SECTIONS = [
     ['slider', 'limits.y', 'Vertical (cm)', 0, 15, 0.5, ''],
     ['slider', 'limits.z', 'Avant/arrière (cm)', 0, 15, 0.5, ''],
   ]},
-  { title: 'Secousses', intro: 'Vibrations déclenchées par le jeu, le boost et le moteur.', rows: [
+  { title: 'Secousses', fine: true, intro: 'Vibrations déclenchées par le jeu, le boost et le moteur.', rows: [
     ['toggle', 'shake.enabled', 'Secousses activées', ''],
     ['toggle', 'shake.mute_in_supercruise', 'Supercroisière calme', 'Ni secousse ni à-coup d’accélération en vol de supercroisière. Gardés à l’entrée, à la sortie, pendant la charge FSD et les interdictions.'],
     ['slider', 'shake.transition_s', 'Durée des secousses de transition (s)', 0.5, 8, 0.5, 'Entrée/sortie de supercroisière, arrivée de saut.'],
@@ -672,20 +754,24 @@ const SECTIONS = [
     ['slider', 'shake.frequency_hz', 'Fréquence (Hz)', 2, 30, 0.5, 'Bas = roulis lourd, haut = vibration sèche.'],
     ['slider', 'shake.decay_per_s', 'Retour au calme', 0.2, 5, 0.1, 'Plus haut = les chocs s’estompent vite.'],
     ['slider', 'shake.engine_rumble', 'Grondement moteur', 0, 1, 0.01, 'Selon la position de la manette des gaz.'],
-    ['toggle', 'shake.throttle_centered', 'Gaz avec zéro au centre', 'À cocher si la manette des gaz a un cran central (marche arrière).'],
+    ['slider', 'shake.clouds', 'Turbulence dans les nuages', 0, 1, 0.01, 'Avec ED Atmospheres et sa sonde de nuages. 0 = désactivé.'],
+    ['slider', 'shake.gusts', 'Rafales de vent', 0, 1, 0.01, 'En vol dans l’atmosphère d’une planète. 0 = son seul.'],
+    ['slider', 'shake.gust_interval_s', 'Intervalle moyen entre deux rafales (s)', 5, 120, 1, 'Deux fois plus fréquentes dans un nuage.'],
     ['slider', 'shake.boost', 'Secousse au boost', 0, 1, 0.01, ''],
     ['slider', 'shake.boost_kick', 'Poussée au boost', -150, 150, 5, 'Signe = sens du recul de la tête.'],
   ]},
-  { title: 'Secousses — événements', intro: 'Choc ponctuel quand l’événement arrive (0 = désactivé).', dynamic: 'shake.events', labels: EVENT_LABELS },
-  { title: 'Secousses — états continus', intro: 'Vibration permanente tant que l’état dure (0 = désactivé).', dynamic: 'shake.states', labels: STATE_LABELS },
-  { title: 'Réponse du vaisseau', intro: 'Simulation de la rotation du vaisseau à partir du manche.', rows: [
+  { title: 'Secousses — événements', fine: true, intro: 'Choc ponctuel quand l’événement arrive (0 = désactivé).', dynamic: 'shake.events', labels: EVENT_LABELS },
+  { title: 'Secousses — états continus', fine: true, intro: 'Vibration permanente tant que l’état dure (0 = désactivé).', dynamic: 'shake.states', labels: STATE_LABELS },
+  { title: 'Réponse du vaisseau', fine: true, intro: 'Simulation de la rotation du vaisseau à partir du manche.', rows: [
     ['slider', 'ship_response_s', 'Temps de réponse (s)', 0.05, 1.5, 0.01, 'Délai entre le manche et la rotation.'],
-    ['slider', 'max_rate.pitch', 'Tangage max (°/s)', 0, 90, 1, ''],
+    ['slider', 'deadzone', 'Zone morte du manche', 0, 0.3, 0.01, ''],
+    ['slider', 'max_rate.pitch', 'Tangage max (°/s)', 0, 90, 1, 'Vitesses de rotation du vaisseau, manche à fond.'],
     ['slider', 'max_rate.yaw', 'Lacet max (°/s)', 0, 60, 1, ''],
     ['slider', 'max_rate.roll', 'Roulis max (°/s)', 0, 180, 1, ''],
-    ['slider', 'deadzone', 'Zone morte du manche', 0, 0.3, 0.01, ''],
   ]},
-  { title: 'Axes HOTAS', intro: 'Cliquer sur « Détecter » puis bouger franchement l’axe. Latéral et vertical = axes des propulseurs (-1 = non utilisé).', custom: 'axes' },
+  { title: 'Axes HOTAS', intro: 'Cliquer sur « Détecter » puis bouger franchement l’axe. Latéral et vertical = axes des propulseurs (-1 = non utilisé).', custom: 'axes', after: [
+    ['toggle', 'shake.throttle_centered', 'Gaz avec zéro au centre', 'À cocher si la manette des gaz a un cran central (marche arrière).'],
+  ]},
   { title: 'Inverser un mouvement', intro: 'Si un mouvement part dans le mauvais sens.', custom: 'invert' },
 ];
 
@@ -850,27 +936,36 @@ function tabsBar() {
 
 const SOUND_CATS = [
   { key: 'cockpit', title: 'Ambiance cockpit',
-    desc: 'Sons d’ambiance à bord, en couches : boucles superposées (sons/ambiance/boucles), sons courts joués au hasard par-dessus (sons/ambiance/ponctuels) et longues pistes lues l’une après l’autre (sons/ambiance). Dossiers vides : ambiance synthétisée (support vie, ventilation, relais, servos).',
+    desc: 'Sons d’ambiance à bord, en couches : boucles superposées (sons/ambiance/boucles), sons courts joués au hasard par-dessus (sons/ambiance/ponctuels) et longues pistes lues l’une après l’autre (sons/ambiance). Dossiers vides : ambiance synthétisée (support vie, ventilation, relais, servos). En pause à quai (moteurs et systèmes éteints).',
     extra: [['slider', 'sound.cockpit.spot_interval_s', 'Intervalle des sons ponctuels (s)', 5, 120, 1, 'Temps moyen entre deux sons de sons/ambiance/ponctuels.'],
             ['slider', 'sound.cockpit.gap_s', 'Pause entre deux pistes (s)', 0, 30, 0.5, 'Silence moyen entre deux longues pistes de sons/ambiance.'],
             ['toggle', 'sound.cockpit.keep_synth', 'Garder l’ambiance synthétisée en fond', 'Ajoute le ronronnement synthétisé sous les fichiers.'],
             ['slider', 'sound.cockpit.synth_volume', 'Volume de l’ambiance synthétisée en fond', 0, 1, 0.05, 'Indépendant du volume des fichiers.']] },
   { key: 'alerts', title: 'Alertes de fond',
-    desc: 'Bips de console et carillons lointains ; alerte sourde en cas de danger, surchauffe, carburant bas ou interdiction.',
+    desc: 'Bips de console et carillons lointains ; alerte sourde en cas de danger, surchauffe, carburant bas ou interdiction. En pause à quai (systèmes éteints).',
     extra: [['slider', 'sound.alerts.interval_s', 'Intervalle moyen (s)', 5, 60, 1, 'Temps moyen entre deux bips de console.']] },
   { key: 'radio', title: 'Radio du contrôle',
     desc: 'Extraits des enregistrements du dossier sons/radio, étouffés comme sur la fréquence de la station : en fond tant que le vaisseau est près d’une station ou d’une installation (arrivée, appontage, décollage, sortie), coupés moteurs arrêtés sur le pad. Courtes transmissions quand un autre vaisseau envoie un message.',
     extra: [['slider', 'sound.radio.muffle', 'Étouffement', 0, 1, 0.05, 'Plus haut = radio plus lointaine et plus sourde.'],
             ['slider', 'sound.radio.chatter', 'Densité des échanges', 0, 1, 0.05, 'Plus haut = transmissions plus rapprochées.']] },
   { key: 'abandoned', title: 'Installation abandonnée',
-    desc: 'Vent qui siffle dans les structures et métal qui grince, uniquement hors du vaisseau (en SRV ou à pied) sur une installation abandonnée : installation sans marché, base connue (INRA, Dav’s Hope…) ou journal de données abandonné scanné. S’arrête en repartant en supercroisière.',
+    desc: 'Vent qui siffle dans les structures et métal qui grince, uniquement hors du vaisseau (en SRV ou à pied) sur une installation abandonnée : installation sans marché, base connue (INRA, Project Dynasty, Dav’s Hope…) ou journal de données abandonné scanné. S’arrête en repartant en supercroisière.',
     extra: [['slider', 'sound.abandoned.spot_interval_s', 'Intervalle des sons ponctuels (s)', 5, 120, 1, 'Temps moyen entre deux sons de sons/abandonne/ponctuels.']] },
+  { key: 'engines', title: 'Moteurs',
+    desc: 'Turbines qui montent en régime au décollage et retombent à l’amarrage (après le verrouillage sur le pad).',
+    extra: [['toggle', 'sound.engines.planet', 'Aussi sur les planètes', 'Arrêt à l’atterrissage, démarrage au décollage planétaire.']] },
+  { key: 'scoop', title: 'Écopage de carburant',
+    desc: 'Grondement de l’étoile à travers la coque pendant l’écopage de carburant. Plus on s’approche de l’étoile, plus le débit augmente et plus le son est fort.',
+    extra: [['slider', 'sound.scoop.rate_follow', 'Suivi du débit', 0, 1, 0.05, '0 = volume constant, 1 = le volume suit entièrement le débit d’écopage.']] },
   { key: 'wind', title: 'Vent planétaire',
     desc: 'Vent sur les planètes à atmosphère, uniquement à pied et à l’extérieur. Les morceaux s’enchaînent avec des fondus d’ouverture et de fermeture qui se chevauchent. L’atmosphère vient des scans du journal ; pour une planète jamais scannée, elle peut être demandée à EDSM.',
-    extra: [['slider', 'sound.wind.fade_s', 'Durée des fondus (s)', 1, 20, 0.5, 'Plus long = transitions plus douces entre les morceaux.'],
+    extra: [['slider', 'sound.wind.chance', 'Probabilité de vent', 0, 1, 0.05, 'Chance d’avoir du vent à chaque sortie (0,6 = environ 3 fois sur 5).'],
+            ['slider', 'sound.wind.fade_s', 'Durée des fondus (s)', 1, 20, 0.5, 'Plus long = transitions plus douces entre les morceaux.'],
             ['toggle', 'sound.wind.edsm', 'Chercher l’atmosphère sur EDSM', 'Pour une planète jamais scannée (connexion internet).']] },
+  { key: 'gusts', title: 'Rafales en vol',
+    desc: 'Bourrasques contre la coque pendant le vol dans l’atmosphère d’une planète, avec une secousse qui suit le son. Durée et violence au hasard, plus fortes près du sol, absentes au-dessus de 30 km environ. Vaisseau posé : le son seul. Écouter en joue une au hasard, avec la secousse.' },
   { key: 'hangar', title: 'Ambiance hangar',
-    desc: 'Machinerie, chocs métalliques lointains et annonces réverbérées à quai.' },
+    desc: 'Machinerie, chocs métalliques lointains et annonces réverbérées à quai, uniquement dans les stations à grand hangar : Coriolis, Orbis, Ocellus, Dodec et base astéroïde. Pas dans les avant-postes ni les stations planétaires.' },
 ];
 
 const REBUILD_ON = ['sound.cockpit.keep_synth'];
@@ -897,9 +992,21 @@ function soundTab(root) {
       card.append(el('p', { class: 'hint', id: 'ambFiles' }, ''));
       card.append(el('p', { class: 'hint' }, t('Formats .wav, .ogg, .mp3 ou .flac. sons/ambiance/boucles : sons qui bouclent proprement (tuyaux, pompe, ventilateur…), tous joués en même temps avec un volume qui varie lentement. sons/ambiance/ponctuels : sons de quelques secondes (valve, déclic…). sons/ambiance : longues pistes, lues en flux.')));
     }
+    if (c.key === 'engines') {
+      card.append(el('p', { class: 'hint', id: 'engineFiles' }, ''));
+      card.append(el('p', { class: 'hint' }, t('Sons perso (.wav, .ogg, .mp3, .flac) dans sons/moteurs/demarrage et sons/moteurs/arret : un son pris au hasard à chaque fois. Dossiers vides : sons synthétisés.')));
+    }
+    if (c.key === 'scoop') {
+      card.append(el('p', { class: 'hint', id: 'scoopFiles' }, ''));
+      card.append(el('p', { class: 'hint' }, t('Sons perso (.wav, .ogg, .mp3, .flac) dans sons/ecopage : des boucles, toutes jouées ensemble pendant l’écopage. Dossier vide : grondement synthétisé.')));
+    }
     if (c.key === 'wind') {
       card.append(el('p', { class: 'hint', id: 'windFiles' }, ''));
       card.append(el('p', { class: 'hint' }, t('Sons perso (.wav, .ogg, .mp3, .flac) dans sons/vent : des morceaux de 15 à 60 s, joués au hasard et fondus les uns dans les autres. Dossier vide : vent synthétisé.')));
+    }
+    if (c.key === 'gusts') {
+      card.append(el('p', { class: 'hint', id: 'gustFiles' }, ''));
+      card.append(el('p', { class: 'hint' }, t('Sons perso (.wav, .ogg, .mp3, .flac) dans sons/rafales : le passage le plus fort est gardé (8 s au plus) et étouffé comme à travers la coque. Dossier vide : rafales synthétisées. Force et fréquence des secousses : onglet Caméra, Réglages fins, Secousses.')));
     }
     if (c.key === 'abandoned') {
       card.append(el('p', { class: 'hint', id: 'siteFiles' }, ''));
@@ -929,9 +1036,16 @@ function renderSound() {
     + (s.ambiance_now ? t(' — en cours : ') + s.ambiance_now : '')
     + (s.spot_last ? t(' — dernier ponctuel : {f} (il y a {s} s)').replace('{f}', s.spot_last).replace('{s}', s.spot_ago) : '')
     + (s.error && s.error.startsWith('ambiance') ? ' ⚠ ' + trServer(s.error) : '');
+  const enf = $('#engineFiles');
+  if (enf) enf.textContent = t('Démarrage : {a} fichier(s) · arrêt : {b} fichier(s)').replace('{a}', (s.engine_files || [0, 0])[0]).replace('{b}', (s.engine_files || [0, 0])[1]);
+  const scf = $('#scoopFiles');
+  if (scf) scf.textContent = t('Fichiers trouvés dans sons/ecopage : {n}').replace('{n}', s.scoop_files || 0)
+    + ((s.active || []).includes('scoop') && s.scoop_rate ? t(' — débit : {r} t/s').replace('{r}', s.scoop_rate) : '');
   const wf = $('#windFiles');
   if (wf) wf.textContent = t('Fichiers trouvés dans sons/vent : {n}').replace('{n}', s.wind_files || 0)
     + (s.wind_body ? ' — ' + s.wind_body + ' : ' + (s.wind_atmo === '?' ? t('atmosphère inconnue') : s.wind_atmo === '-' ? t('sans atmosphère') : s.wind_atmo) : '');
+  const gf = $('#gustFiles');
+  if (gf) gf.textContent = t('Fichiers trouvés dans sons/rafales : {n}').replace('{n}', s.gust_files || 0);
   const sf = $('#siteFiles');
   if (sf) sf.textContent = t('Boucles : {l} · ponctuels : {s}').replace('{l}', s.site_layers || 0).replace('{s}', s.site_spots || 0)
     + (s.site ? t(' — site : {n}').replace('{n}', s.site) : t(' — aucun site abandonné en cours'));
@@ -944,20 +1058,51 @@ function renderSound() {
   }
 }
 
+// Réglages fins : repliés par défaut, l’état du volet est gardé quand la page se reconstruit
+let fineOpen = false;
+try { fineOpen = localStorage.getItem('hm_fine') === '1'; } catch {}
+function fineBox() {
+  const box = el('details', { class: 'fine' }, el('summary', {}, t('Réglages fins'), el('small', {}, t('Valeurs détaillées derrière les curseurs principaux.'))));
+  box.open = fineOpen;
+  box.addEventListener('toggle', () => { fineOpen = box.open; try { localStorage.setItem('hm_fine', fineOpen ? '1' : '0'); } catch {} });
+  return box;
+}
+
+// Un thème de réglages fins, replié ; reste ouvert quand la page se reconstruit
+const openThemes = new Set();
+function fineSection(s) {
+  const box = el('details', { class: 'theme' }, el('summary', {}, t(s.title)), el('p', { class: 'intro' }, t(s.intro || '')));
+  box.open = openThemes.has(s.title);
+  box.addEventListener('toggle', () => box.open ? openThemes.add(s.title) : openThemes.delete(s.title));
+  return box;
+}
+
 function build() {
   const root = $('#settings');
   root.innerHTML = '';
   root.append(tabsBar());
   if (activeTab === 'sound') { soundTab(root); return; }
+  if (cfg.tracker_mode === 'sound') {
+    root.append(modeCard(), el('div', { class: 'card' }, el('h2', {}, t('Bruitages seulement')),
+      el('p', { class: 'intro' }, t('Mouvements de tête et secousses désactivés : la vue reste au head tracking natif. Les réglages des sons sont dans l’onglet Bruitages.'))));
+    return;
+  }
   root.append(modeCard(), profilesCard(), presetsCard());
   renderProfileState();
+  const fine = fineBox();
   for (const s of SECTIONS) {
-    const card = el('div', { class: 'card' }, el('h2', {}, t(s.title)), el('p', { class: 'intro' }, t(s.intro || '')));
+    const card = s.fine ? fineSection(s) : el('div', { class: 'card' }, el('h2', {}, t(s.title)), el('p', { class: 'intro' }, t(s.intro || '')));
     if (s.rows) for (const r of s.rows) card.append(r[0] === 'slider' ? sliderRow(...r.slice(1)) : toggleRow(...r.slice(1)));
     if (s.dynamic) for (const key of Object.keys(get(cfg, s.dynamic)).filter(k => k !== 'Supercruise')) card.append(sliderRow(`${s.dynamic}.${key}`, s.labels[key] || key, 0, 1, 0.01, ''));
     if (s.custom === 'axes') axesCard(card);
     if (s.custom === 'invert') invertCard(card);
-    root.append(card);
+    for (const r of s.after || []) card.append(r[0] === 'slider' ? sliderRow(...r.slice(1)) : toggleRow(...r.slice(1)));
+    if (s.main) {
+      const reset = el('button', { class: 'small' }, t('Tout remettre à 100 %'));
+      reset.addEventListener('click', () => { for (const k in cfg.mix) cfg.mix[k] = 100; markCustom(); scheduleSave(); build(); });
+      card.append(reset);
+      root.append(card, fine);
+    } else (s.fine ? fine : root).append(card);
   }
 }
 
@@ -971,6 +1116,7 @@ function buildMonitor() {
 }
 function renderStatus() {
   const joys = live.joysticks || [];
+  if (live.tracker_mode === 'sound') return renderSoundOnlyStatus();
   const checks = [
     live.dry_run ? ['bad', 'Mode test', 'Le script ne tourne pas sous Windows : rien n’est envoyé au jeu.'] :
       live.game ? ['ok', 'Relié à Elite', t('{game} a chargé le TrackIR du mod.').replace('{game}', live.game)]
@@ -1007,6 +1153,28 @@ function renderStatus() {
   }
 }
 
+function renderSoundOnlyStatus() {
+  const snd = live.sound || {};
+  const checks = [
+    ['ok', 'Bruitages seulement', 'La vue n’est pas touchée par le mod.'],
+    trackerCheck(),
+    live.npclient_restored ? ['ok', 'TrackIR', 'Emplacement d’origine du TrackIR rendu au logiciel NaturalPoint : relancer Elite si le jeu tourne déjà.'] : null,
+    !live.journal ? ['bad', 'Journal Elite', 'Introuvable : les bruitages ne savent pas quand jouer. Renseigner journal_dir dans config.json.']
+      : live.in_ship ? ['ok', 'Dans le vaisseau', 'Les événements du jeu pilotent les bruitages.']
+                     : ['warn', 'Hors du vaisseau', 'Pas aux commandes (menu, SRV ou à pied ?).'],
+    snd.ok ? ['ok', 'Bruitages', 'Moteur de sons prêt.'] : ['bad', 'Bruitages', snd.error || 'Moteur de sons indisponible.'],
+  ].filter(Boolean);
+  const ul = $('#checks'); ul.innerHTML = '';
+  for (const [lvl, title, desc] of checks)
+    ul.append(el('li', {}, el('span', { class: 'dot ' + lvl }), el('div', {}, el('b', {}, t(title)), el('span', { class: 'd' }, t(desc)))));
+  const v = $('#verdict');
+  const pb = $('#btnPause');
+  pb.classList.toggle('paused', !!live.paused);
+  pb.textContent = live.paused ? t('▶ Reprendre') : '⏸ Pause';
+  if (live.journal && snd.ok) { v.className = 'verdict ok'; v.textContent = t('● Bruitages actifs'); }
+  else { v.className = 'verdict bad'; v.textContent = t('● Bruitages inactifs'); }
+}
+
 function renderLive() {
   if (!live) return;
   renderStatus();
@@ -1029,10 +1197,11 @@ function renderLive() {
   $('#shakeBar').style.width = (live.shake_level * 100) + '%';
   const chip = (id, on, txtOn, txtOff) => { const c = $(id); c.className = 'chip ' + (on ? 'on' : 'off'); c.textContent = on ? txtOn : txtOff; };
   const mode = MODES[live.tracker_mode] ? live.tracker_mode : 'none';
-  if (mode === 'none') { $('#chipTracker').className = 'chip'; $('#chipTracker').textContent = t('Sans head tracker'); }
+  if (mode === 'none' || mode === 'sound') { $('#chipTracker').className = 'chip'; $('#chipTracker').textContent = t(MODES[mode].name); }
   else chip('#chipTracker', live.head_ok, t(MODES[mode].name) + ' ✓', t(MODES[mode].name) + ' —');
   $('#nativeHint').textContent = t(MODES[mode].native);
-  chip('#chipGame', !!live.game, live.game || '', t('Jeu non connecté'));
+  if (mode === 'sound') { $('#chipGame').className = 'chip'; $('#chipGame').textContent = t('Vue non modifiée'); }
+  else chip('#chipGame', !!live.game, live.game || '', t('Jeu non connecté'));
   chip('#chipJournal', live.journal, 'Journal ✓', t('Journal introuvable'));
   $('#chipStates').innerHTML = '';
   for (const s of live.states || []) $('#chipStates').append(el('span', { class: 'chip state' }, t(STATE_LABELS[s] || s)), ' ');

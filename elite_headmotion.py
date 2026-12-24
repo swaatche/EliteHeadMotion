@@ -47,6 +47,11 @@ try:
 except ImportError:
     sound_mod = None
 
+try:
+    import headmotion_clouds as clouds_mod  # secousses dans les nuages d'ED Atmospheres
+except ImportError:
+    clouds_mod = None
+
 if getattr(sys, "frozen", False):
     # Version .exe : réglages à côté de l'exe, page intégrée dans l'exe (sauf si un settings.html est posé à côté)
     BASE_DIR = os.path.dirname(os.path.abspath(sys.executable))
@@ -76,6 +81,8 @@ DEFAULT_CONFIG = {
         "strafe":   {"device": 0, "index": -1, "invert": False},
         "heave":    {"device": 0, "index": -1, "invert": False},
     },
+    # Curseurs principaux (%) : multiplient les réglages fins ci-dessous, 100 = réglages fins tels quels
+    "mix": {"intensity": 100, "turns": 100, "accel": 100, "shake": 100, "weight": 100},
     "deadzone": 0.05,
     "ship_response_s": 0.35,
     "max_rate": {"pitch": 30.0, "yaw": 15.0, "roll": 90.0},
@@ -123,6 +130,9 @@ DEFAULT_CONFIG = {
         "amp_rot_deg": 1.4,
         "amp_pos_cm": 0.6,
         "engine_rumble": 0.15,
+        "clouds": 0.4,  # turbulence dans les nuages d'ED Atmospheres (0 = désactivé)
+        "gusts": 0.6,  # rafales de vent en vol atmosphérique (0 = son seul)
+        "gust_interval_s": 25.0,
         "throttle_centered": False,
         "boost": 0.3,
         "boost_kick": -60.0,
@@ -163,10 +173,14 @@ DEFAULT_CONFIG = {
         "radio": {"enabled": True, "volume": 0.6, "muffle": 0.6, "chatter": 0.5},
         "hangar": {"enabled": True, "volume": 0.5},
         "abandoned": {"enabled": True, "volume": 0.6, "spot_interval_s": 20.0},
-        "wind": {"enabled": True, "volume": 0.6, "fade_s": 6.0, "edsm": True}
+        "wind": {"enabled": True, "volume": 0.6, "fade_s": 6.0, "edsm": True, "chance": 0.6},
+        "gusts": {"enabled": True, "volume": 0.6},
+        "scoop": {"enabled": True, "volume": 0.6, "rate_follow": 0.7},
+        "engines": {"enabled": True, "volume": 0.6, "planet": False}
     },
     "journal_dir": "",
-    "tracker_mode": "none",  # none = sans head tracker ; tobii / trackir / other = tracker via OpenTrack
+    "tracker_mode": "none",  # none = sans head tracker ; tobii / trackir / other = tracker via OpenTrack ;
+                             # sound = bruitages seulement (la vue n'est pas touchée : TrackIR natif possible)
     "tracker_in_port": 5555,
     "opentrack_dir": "",
     "start_dummy_trackir": True,
@@ -177,8 +191,9 @@ DEFAULT_CONFIG = {
 
 CHANNELS = ("x", "y", "z", "yaw", "pitch", "roll")
 
-TRACKER_MODES = ("none", "tobii", "trackir", "other")
-TRACKER_NAMES = {"none": "Sans head tracker", "tobii": "Tobii", "trackir": "TrackIR", "other": "Head tracker"}
+TRACKER_MODES = ("none", "tobii", "trackir", "other", "sound")
+TRACKER_NAMES = {"none": "Sans head tracker", "tobii": "Tobii", "trackir": "TrackIR", "other": "Head tracker",
+                 "sound": "Bruitages seulement"}
 
 # Événements de transition : les secousses restent actives quelques secondes même en supercroisière
 MECH_DURATION = {"LandingGear": 1.6, "CargoScoop": 1.0}  # durée de la vibration du mécanisme (s)
@@ -245,6 +260,50 @@ def profile_from_config(cfg):
     prof = {k: v for k, v in cfg.items() if k not in MACHINE_KEYS}
     prof["shake"] = {k: v for k, v in prof.get("shake", {}).items() if k != "boost_button"}
     return prof
+
+
+def movement_settings(cfg):
+    """Réglages réellement appliqués : réglages fins x curseurs principaux (cfg n'est pas modifié)."""
+    m = {k: max(0.0, float(cfg["mix"][k])) / 100.0 for k in DEFAULT_CONFIG["mix"]}
+    turns, accel, shaking = (m["intensity"] * m[k] for k in ("turns", "accel", "shake"))
+    gains, look, linear, spring, lim, shake = (
+        dict(cfg[k]) for k in ("gains", "look", "linear", "spring", "limits", "shake"))
+
+    def scale(group, factor, *names):
+        for name in names:
+            group[name] *= factor
+
+    # Virages : regard, inertie, roulis et force centrifuge gardent leurs proportions
+    scale(look, turns, "yaw_deg", "pitch_deg", "roll_to_yaw_deg")
+    scale(gains, turns, *gains)
+    # Regard plus ample = courbe plus progressive, pour que la visée reste calme près du centre
+    scale(look, 1.0 + 0.25 * min(2.0, max(0.0, turns - 1.0)), "curve")
+
+    # Accélérations : gaz, propulseurs et poussée du boost
+    scale(linear, accel, "surge_cm", "surge_pitch_deg", "strafe_cm", "strafe_roll_deg", "heave_cm", "heave_pitch_deg")
+    scale(shake, accel, "boost_kick")
+
+    # Secousses : événements, états, moteur, boost et nuages passent tous par l'intensité globale
+    scale(shake, shaking, "master")
+
+    # Poids : 0 % = chasseur (deux fois plus vif), 200 % = cargo (deux fois plus lent)
+    weight = 2.0 ** (m["weight"] - 1.0)
+    soft = math.sqrt(weight)
+    scale(linear, weight, "throttle_response_s", "thruster_response_s")
+    scale(look, soft, "smooth_s")
+    scale(shake, 1.0 / soft, "frequency_hz", "decay_per_s")  # vibration plus grave, qui s'éteint moins vite
+    for group in (spring, linear):  # corps plus lourd, avec un peu plus de rebond
+        k, c = group["stiffness"], group["damping"]
+        group["stiffness"] = min(k / soft ** 2, max(k, 300.0))   # plafonds : ressorts stables à 120 Hz
+        group["damping"] = min(c / soft ** 1.3, max(c, 30.0))
+
+    # Les limites suivent, pour ne pas brider un curseur monté au-delà de 100 %
+    scale(lim, max(1.0, turns), "yaw")
+    scale(lim, max(1.0, turns, accel), "pitch", "roll", "x", "y")
+    scale(lim, max(1.0, accel), "z")
+
+    return {"gains": gains, "look": look, "linear": linear, "spring": spring, "limits": lim, "shake": shake,
+            "ship_response_s": cfg["ship_response_s"] * weight}
 
 
 class ConfigLoader:
@@ -383,6 +442,79 @@ class Shaker:
         return out
 
 
+def air_density(altitude):
+    """Force du vent selon l'altitude (m) : pleine sous 2 km, presque nulle vers 30 km."""
+    if altitude is None:
+        return 0.0
+    d = math.exp(-max(0.0, altitude - 2000.0) / 12000.0)
+    return d if d > 0.08 else 0.0
+
+
+class Gusts:
+    """Rafales de vent en vol atmosphérique : le tirage, puis une secousse brève qui suit la courbe du son."""
+    RATE = 50  # points par seconde de la courbe
+
+    def __init__(self):
+        rng = random.Random()
+        self.rng = rng
+        self.noise = {ch: (Noise(rng), Noise(rng)) for ch in CHANNELS}
+        self.next = None     # prochaine rafale (None = hors atmosphère)
+        self.curve, self.power, self.t = None, 0.0, 0.0
+        self.side, self.lift = 1, 0.0   # vecteur principal : côté du vent et part verticale
+        self.push = 0.0                 # dérive, plus lente que le souffle
+        self.gain, self.test = 1.0, False   # vaisseau posé : le son seul (sauf essai depuis la page)
+
+    def due(self, now, air, interval, in_cloud):
+        """Force (0..1,3) de la rafale à lancer maintenant, ou 0. Deux fois plus fréquentes dans un nuage."""
+        if air <= 0.0:
+            self.next = None
+            return 0.0
+        mean = max(4.0, interval) * (0.5 if in_cloud else 1.0)
+        if self.next is None:
+            self.next = now + self.rng.uniform(0.2, 0.7) * mean
+        self.next = min(self.next, now + 1.6 * mean)   # réglage raccourci ou entrée dans un nuage
+        if self.curve is not None:   # toujours un moment de calme après une rafale
+            self.next = max(self.next, now + 0.4 * mean)
+        if now < self.next:
+            return 0.0
+        self.next = now + self.rng.uniform(0.4, 1.6) * mean
+        return self.draw() * (0.4 + 0.6 * air)
+
+    def draw(self):
+        """Violence au hasard : souvent modérée, parfois très forte."""
+        return 0.25 + 1.05 * self.rng.random() ** 1.5
+
+    def start(self, curve, side, power, test=False):
+        self.curve, self.power, self.t, self.test = curve, power, 0.0, test
+        if self.push < 0.05:
+            self.side, self.lift = side, self.rng.uniform(-0.6, 0.6)
+
+    def step(self, dt, sc, landed=False):
+        still = landed and not self.test
+        self.gain += ((0.0 if still else 1.0) - self.gain) * min(1.0, dt / 0.3)
+        level = 0.0
+        if self.curve is not None:
+            self.t += dt
+            i = int(self.t * self.RATE)
+            if i >= len(self.curve):
+                self.curve = None
+            else:
+                level = float(self.curve[i]) * self.power
+        # La poussée arrive avec le souffle, puis le vaisseau revient doucement
+        self.push += (level - self.push) * min(1.0, dt / (0.25 if level > self.push else 0.9))
+        k = 2.5 * self.gain * sc["gusts"] * sc["master"] if sc["enabled"] else 0.0
+        heavy = sc["frequency_hz"] / 14.0   # suit le poids du vaisseau
+        # Vecteur principal : déport latéral et inclinaison, nez un peu dévié, un peu de haut ou de bas
+        main = {"x": 1.6 * self.side, "roll": 1.3 * self.side, "yaw": 0.8 * self.side,
+                "y": 1.0 * self.lift, "pitch": 0.6 * self.lift, "z": 0.0}
+        out = {}
+        for ch, (slow, fast) in self.noise.items():
+            n = 0.6 * slow.step(dt, 4.0 * heavy) + 0.4 * fast.step(dt, 11.0 * heavy)
+            amp = sc["amp_rot_deg"] if ch in ROT_CHANNELS else sc["amp_pos_cm"]
+            out[ch] = k * amp * (main[ch] * self.push + (0.2 + 0.25 * self.power) * n * level)
+        return out
+
+
 class JournalWatcher:
     """Lit les nouveaux événements du journal d'Elite et les flags de Status.json."""
     def __init__(self, folder):
@@ -394,6 +526,29 @@ class JournalWatcher:
         self.flags = 0
         self.flags2 = 0  # Odyssey : à pied, etc.
         self.body_name = ""
+        self.fuel_main = None
+        self.altitude = None     # m, près d'une planète seulement
+        self.station_type = ""  # type de la station où le vaisseau est amarré (journal)
+
+    def _track_station(self, e):
+        name = e.get("event")
+        if name == "Docked" or (name == "Location" and e.get("Docked")):
+            self.station_type = str(e.get("StationType", ""))
+        elif name in ("Undocked", "Location"):
+            self.station_type = ""
+
+    def _replay_station(self, path):
+        """Au démarrage : retrouve le type de station si le vaisseau est déjà amarré."""
+        try:
+            with open(path, "rb") as f:
+                for line in f:
+                    if b'"Docked"' in line or b'"Undocked"' in line or b'"Location"' in line:
+                        try:
+                            self._track_station(json.loads(line.decode("utf-8", "ignore")))
+                        except json.JSONDecodeError:
+                            pass
+        except OSError:
+            pass
 
     def _latest(self):
         files = glob.glob(os.path.join(self.folder, "Journal.*.log"))
@@ -409,6 +564,8 @@ class JournalWatcher:
                 first = self.path is None
                 self.path = latest
                 self.pos = os.path.getsize(latest) if first else 0  # ne rejoue pas l'historique au démarrage
+                if first:
+                    self._replay_station(latest)
         if self.path:
             try:
                 with open(self.path, "rb") as f:
@@ -420,6 +577,7 @@ class JournalWatcher:
                     for line in chunk[:end + 1].splitlines():
                         try:
                             events.append(json.loads(line.decode("utf-8", "ignore")))
+                            self._track_station(events[-1])
                         except json.JSONDecodeError:
                             pass
             except OSError:
@@ -433,6 +591,10 @@ class JournalWatcher:
                 self.flags = int(st.get("Flags", 0))
                 self.flags2 = int(st.get("Flags2", 0))
                 self.body_name = str(st.get("BodyName", "") or "")
+                alt = st.get("Altitude")
+                self.altitude = float(alt) if isinstance(alt, (int, float)) else None
+                fuel = st.get("Fuel")
+                self.fuel_main = float(fuel["FuelMain"]) if isinstance(fuel, dict) and "FuelMain" in fuel else None
                 self.status_mtime = m
         except (OSError, ValueError, json.JSONDecodeError):
             pass
@@ -474,12 +636,57 @@ def find_modules_dir(cfg):
     return None
 
 
+NPCLIENT_BACKUP = os.path.join(BASE_DIR, "npclient_backup.json")
+
+
+def _same_dir(a, b):
+    return bool(a) and bool(b) and os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+
+
 def register_dlls(modules_dir):
-    """Indique à Elite où trouver la DLL TrackIR d'OpenTrack (comme le fait OpenTrack)."""
+    """Indique à Elite où trouver la DLL TrackIR d'OpenTrack (comme le fait OpenTrack).
+    L'emplacement d'origine (logiciel TrackIR de NaturalPoint, par ex.) est sauvegardé pour
+    pouvoir le rendre en mode « bruitages seulement »."""
     path = modules_dir.replace("\\", "/").rstrip("/") + "/"
+    backup = {}
+    try:
+        with open(NPCLIENT_BACKUP, encoding="utf-8") as f:
+            backup = json.load(f)
+    except (OSError, ValueError):
+        pass
+    changed = False
     for key in (NPCLIENT_KEY, FREETRACK_KEY):
+        prev = read_registry_path(key)
+        if prev and not _same_dir(prev, path) and backup.get(key) != prev:
+            backup[key] = prev
+            changed = True
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
             winreg.SetValueEx(k, "Path", 0, winreg.REG_SZ, path)
+    if changed:
+        try:
+            write_json_atomic(NPCLIENT_BACKUP, backup)
+        except OSError:
+            pass
+
+
+def restore_dlls():
+    """Mode bruitages seulement : rend l'emplacement de la DLL TrackIR d'origine (logiciel NaturalPoint).
+    Renvoie un message d'état pour la page de réglages."""
+    try:
+        with open(NPCLIENT_BACKUP, encoding="utf-8") as f:
+            backup = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    done = False
+    for key, prev in backup.items():
+        if key in (NPCLIENT_KEY, FREETRACK_KEY) and prev and not _same_dir(read_registry_path(key), prev):
+            try:
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+                    winreg.SetValueEx(k, "Path", 0, winreg.REG_SZ, prev)
+                done = True
+            except OSError:
+                pass
+    return "restored" if done else ""
 
 
 class FreeTrackOutput:
@@ -528,12 +735,18 @@ class FreeTrackOutput:
     def close(self):
         if self.dummy:
             self.dummy.terminate()
+        try:
+            self.mm[OFF_POSE:OFF_POSE + 24] = bytes(24)   # vue recentrée si le jeu lit encore la mémoire
+            self.mm.close()
+        except (ValueError, OSError):
+            pass
 
 
 class DryRunOutput:
-    """Sortie factice hors Windows (tests)."""
+    """Sortie factice hors Windows (tests), ou mode bruitages seulement : rien n'est envoyé à la vue."""
     game_name = None
     conflict_time = 0.0
+    error = ""
 
     def send(self, pose):
         pass
@@ -724,6 +937,7 @@ def make_handler(shared):
                     elif action == "load":
                         if name not in profiles:
                             raise ValueError("profil introuvable")
+                        cfg["mix"] = dict(DEFAULT_CONFIG["mix"])  # profils d'avant les curseurs principaux
                         cfg = deep_merge(cfg, profiles[name])
                         cfg["profile"] = name
                     elif action == "delete":
@@ -802,16 +1016,29 @@ def run():
     cfg = loader.cfg
     shared = Shared(loader)
 
-    if IS_WINDOWS:
+    def open_output(sound_only):
+        """Sortie vers la vue d'Elite ; aucune en mode bruitages seulement."""
+        if sound_only:
+            o = DryRunOutput()
+            o.npclient = restore_dlls() if IS_WINDOWS else ""
+            print("Bruitages seulement : la vue n'est pas touchée (head tracking natif possible)."
+                  + (" Emplacement TrackIR d'origine rendu." if o.npclient else ""))
+            return o
+        if not IS_WINDOWS:
+            print("Hors Windows : mode test, rien n'est envoyé au jeu.")
+            return DryRunOutput()
         modules_dir = find_modules_dir(cfg)
         if not modules_dir:
-            sys.exit("OpenTrack introuvable (NPClient64.dll). Indique son dossier d'installation "
-                     "dans config.json, clé \"opentrack_dir\", par ex. \"C:/Program Files (x86)/opentrack\".")
-        out = FreeTrackOutput(modules_dir, cfg["start_dummy_trackir"])
+            o = DryRunOutput()
+            o.error = "opentrack_missing"
+            print("OpenTrack introuvable (NPClient64.dll). Indiquer son dossier d'installation "
+                  "dans config.json, clé \"opentrack_dir\", par ex. \"C:/Program Files (x86)/opentrack\".")
+            return o
         print(f"Sortie TrackIR via {modules_dir}")
-    else:
-        out = DryRunOutput()
-        print("Hors Windows : mode test, rien n'est envoyé au jeu.")
+        return FreeTrackOutput(modules_dir, cfg["start_dummy_trackir"])
+
+    out_sound_only = cfg["tracker_mode"] == "sound"
+    out = open_output(out_sound_only)
 
     journal_dir = cfg["journal_dir"] or default_journal_dir()
     journal = JournalWatcher(journal_dir) if os.path.isdir(journal_dir) else None
@@ -843,6 +1070,7 @@ def run():
     vel = None  # vitesse simulée du vaisseau (normalisée) : surge, strafe, heave
     tin = {"strafe": 0.0, "heave": 0.0}
     springs = {c: Spring() for c in CHANNELS}
+    move, move_src = None, None  # réglages de mouvement appliqués, recalculés quand cfg change
     look = {"yaw": 0.0, "pitch": 0.0}
     transition_until = 0.0
     shake_gain = 1.0
@@ -851,6 +1079,9 @@ def run():
     last_sound = 0.0
     pause_gain = 1.0
     shaker = Shaker()
+    clouds = clouds_mod.CloudReader() if clouds_mod else None
+    gusts, density = Gusts(), 0.0
+    cloud_shaker = clouds_mod.CloudShaker(Noise, CHANNELS, ROT_CHANNELS) if clouds_mod else None
     flags = 0
     prev_flags = None  # pour détecter train d'atterrissage / trappe de récupération
     mech_rumble = []   # vibrations temporaires (fin, intensité)
@@ -877,10 +1108,16 @@ def run():
             if not joys and now - last_joy_retry > 2.0:
                 joys = get_joysticks()
                 last_joy_retry = now
-            sc = cfg["shake"]
+            if cfg is not move_src:
+                move, move_src = movement_settings(cfg), cfg
+            sc = move["shake"]
 
             # --- Mode d'utilisation : ouvre/ferme l'écoute du tracker quand il change sur la page
             mode = cfg["tracker_mode"] if cfg["tracker_mode"] in TRACKER_MODES else "none"
+            if (mode == "sound") != out_sound_only:   # passage vers / depuis bruitages seulement
+                out.close()
+                out_sound_only = mode == "sound"
+                out = open_output(out_sound_only)
             port = int(cfg["tracker_in_port"])
             changed = (mode, port) != rx_key
             if changed or (rx_error and now - rx_retry > 3.0):  # en cas d'échec, nouvel essai toutes les 3 s
@@ -890,7 +1127,7 @@ def run():
                 rx_key, rx_retry = (mode, port), now
                 if changed:
                     head = [0.0] * 6
-                if mode != "none":
+                if mode not in ("none", "sound"):
                     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                     try:
                         sock.bind(("127.0.0.1", port))
@@ -903,6 +1140,8 @@ def run():
                         rx_error = f"port {port} indisponible ({e.strerror or e})"
                         if changed:
                             print(f"\nMode : {TRACKER_NAMES[mode]} — {rx_error}, nouvel essai toutes les 3 s")
+                elif changed and mode == "sound":
+                    print("\nMode : bruitages seulement")
                 elif changed:
                     print("\nMode : sans head tracker (vue fixe + effets)")
                 tracker_mode = mode
@@ -924,6 +1163,8 @@ def run():
                 if sound:
                     sound.flags2 = journal.flags2
                     sound.status_body = journal.body_name
+                    sound.fuel_main = journal.fuel_main
+                    sound.station_type = journal.station_type
                 for e in events:
                     name = e.get("event")
                     if sound:
@@ -958,6 +1199,11 @@ def run():
             if sound:
                 if shared.sound_test:
                     sound.test(shared.sound_test)
+                    if shared.sound_test == "gusts":
+                        power = gusts.draw()
+                        gust = sound.play_gust(cfg, power)
+                        if gust:
+                            gusts.start(*gust, power, test=True)
                     shared.sound_test = None
                 if now - last_sound > 0.05:
                     last_sound = now
@@ -993,7 +1239,8 @@ def run():
                             node[leaf] = found
                             write_json_atomic(CONFIG_PATH, data)
                             cfg = loader.reload(force=True)
-                            sc = cfg["shake"]
+                            move, move_src = movement_settings(cfg), cfg
+                            sc = move["shake"]
                             shared.detect_result = found
                             shared.detect_until = 0.0
                             boost_prev = True  # pas de secousse sur l'appui de détection
@@ -1024,7 +1271,7 @@ def run():
             pause_gain += ((0.0 if shared.paused else 1.0) - pause_gain) * min(1.0, dt / 0.25)
 
             # --- Réponse simulée du vaisseau (retard du 1er ordre) puis accélération angulaire
-            alpha = min(1.0, dt / max(cfg["ship_response_s"], 1e-3))
+            alpha = min(1.0, dt / max(move["ship_response_s"], 1e-3))
             acc = {}
             for a in rate:
                 rate[a] += (stick[a] * cfg["max_rate"][a] - rate[a]) * alpha
@@ -1033,7 +1280,7 @@ def run():
 
             # --- Déplacements : la vitesse du vaisseau rejoint la consigne en quelques dixièmes de seconde ;
             #     la tête subit l'accélération pendant TOUTE la phase de prise de vitesse ou de freinage.
-            ln = cfg["linear"]
+            ln = move["linear"]
             for a in tin:
                 tin[a] = read_axis(joys, cfg["axes"][a], dz)
             want = {
@@ -1050,7 +1297,7 @@ def run():
                 vel[a] += lacc[a] * min(dt, tau)
 
             # --- Regard vers la direction voulue : suit directement le manche (intention), pas le vaisseau
-            lk = cfg["look"]
+            lk = move["look"]
             a_look = min(1.0, dt / max(lk["smooth_s"], 1e-3))
             curve = max(0.5, lk["curve"])
             shaped = {a: math.copysign(abs(stick[a]) ** curve, stick[a]) for a in stick}
@@ -1058,7 +1305,7 @@ def run():
             look["pitch"] += (shaped["pitch"] * lk["pitch_deg"] - look["pitch"]) * a_look
 
             # --- Cibles de la tête
-            g, lim = cfg["gains"], cfg["limits"]
+            g, lim = move["gains"], move["limits"]
             targets = {
                 "yaw":   -g["yaw_inertia"] * acc["yaw"] + g["yaw_lookahead"] * rate["yaw"] + look["yaw"],
                 "pitch": (-g["pitch_inertia"] * acc["pitch"] + g["pitch_lookahead"] * rate["pitch"] + look["pitch"]
@@ -1076,7 +1323,7 @@ def run():
             effect = {}
             for ch in CHANNELS:
                 if ch in ROT_CHANNELS:
-                    k, c = cfg["spring"]["stiffness"], cfg["spring"]["damping"]
+                    k, c = move["spring"]["stiffness"], move["spring"]["damping"]
                 else:
                     k, c = ln["stiffness"], ln["damping"]
                 effect[ch] = clamp(springs[ch].step(clamp(targets[ch], lim[ch]), k, c, dt), lim[ch] * 1.5)
@@ -1089,6 +1336,34 @@ def run():
             floor = (sum(sc["states"][s] for s in active_states) + sc["engine_rumble"] * thr_pos
                      + sum(a for _, a in mech_rumble))
             shake = shaker.step(dt, sc, floor)
+
+            # --- Nuages d'ED Atmospheres : en vol seulement (à bord, ni amarré ni posé)
+            if clouds:
+                density = clouds.poll(now) if sc["clouds"] > 0 else 0.0
+                if not flags & (1 << 24) or flags & 0b11:
+                    density = 0.0
+                sway = cloud_shaker.step(dt, density, sc["clouds"], sc, thr_pos)
+                shake = {ch: v + sway[ch] for ch, v in shake.items()}
+                if density > 0.02:
+                    active_states = active_states + ["InCloud"]
+
+            # --- Rafales dans l'atmosphère d'une planète (ni amarré, ni supercroisière) ; posé : le son seul
+            if sound:
+                air, landed = 0.0, bool(flags & 0b10)
+                if (journal and flags & (1 << 24) and (landed or flags & (1 << 21)) and not flags & 0b01
+                        and not flag("Supercruise")):
+                    air = 1.0 if landed else air_density(journal.altitude)
+                    if air and not sound.atmosphere_here():
+                        air = 0.0
+                power = gusts.due(now, air, sc["gust_interval_s"], density > 0.1)
+                if power:
+                    gust = sound.play_gust(cfg, power)
+                    if gust:
+                        gusts.start(*gust, power)
+                gusting = gusts.step(dt, sc, landed)
+                shake = {ch: v + gusting[ch] for ch, v in shake.items()}
+                if gusts.curve is not None:
+                    active_states = active_states + ["Gust"]
 
             # --- Silence en supercroisière
             shake_muted = cruise_quiet
@@ -1112,6 +1387,8 @@ def run():
                     "game": out.game_name,
                     "journal": bool(journal),
                     "dry_run": not IS_WINDOWS,
+                    "output_error": out.error if isinstance(out, DryRunOutput) else "",
+                    "npclient_restored": bool(getattr(out, "npclient", "")),
                     "conflict": time.time() - out.conflict_time < 2.0,
                     "in_ship": bool(flags & (1 << 24)),
                     "effects_on": bool(cfg["effects_enabled"]),
@@ -1142,7 +1419,8 @@ def run():
                     shared.live = live
 
             if now - last_print > 0.25:
-                label = "Vue fixe " if tracker_mode == "none" else f"{TRACKER_NAMES[tracker_mode]} {'OK' if head_ok else '--'} "
+                label = ("Vue fixe " if tracker_mode == "none" else "Bruitages seulement " if tracker_mode == "sound"
+                         else f"{TRACKER_NAMES[tracker_mode]} {'OK' if head_ok else '--'} ")
                 print("\r" + ("PAUSE " if shared.paused else "") + label +
                       " ".join(f"{ch}:{total[ch]:+5.1f}" for ch in CHANNELS) +
                       f"  secousse:{shaker.level:.2f}   ", end="", flush=True)
@@ -1155,6 +1433,8 @@ def run():
         print("\nArrêt" + (" demandé depuis la page de réglages." if shared.quit else "."))
         out.send(head)  # remet la vue sur la seule position de tête
         out.close()
+        if clouds:
+            clouds.close()
         if sound:
             sound.stop()
         if rx:
