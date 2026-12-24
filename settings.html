@@ -246,11 +246,11 @@ const EN = {
   'Mode d’utilisation': 'Usage mode', 'Choisir de jouer avec ou sans head tracker. Le changement s’applique immédiatement.': 'Choose whether you play with a head tracker or not. Changes apply immediately.',
   'Aide pour ce mode': 'Help for this mode', 'Port UDP de réception (sortie d’OpenTrack) :': 'Receiving UDP port (OpenTrack output):',
   'Fermer': 'Close', 'Mise en place — ': 'Setup — ',
-  'Non utilisé : vue fixe + effets du mod.': 'Not used: fixed view + mod effects.', ' (changer le port dans Mode d’utilisation).': ' (change the port in Usage mode).',
+  'Non utilisé : uniquement HeadMotion.': 'Not used: HeadMotion only.', ' (changer le port dans Mode d’utilisation).': ' (change the port in Usage mode).',
   'Position de tête reçue d’OpenTrack.': 'Head position received from OpenTrack.',
   'Rien reçu : OpenTrack lancé (Start), sortie UDP 127.0.0.1:{port} ?': 'Nothing received: is OpenTrack started (Start), output UDP 127.0.0.1:{port}?',
-  'Sans head tracker (vue fixe)': 'No head tracker (fixed view)', 'Sans head tracker': 'No head tracker',
-  'Bruitages seulement (head tracking natif : TrackIR, Tobii…)': 'Sounds only (native head tracking: TrackIR, Tobii…)',
+  'Sans head tracker (uniquement HeadMotion)': 'No head tracker (HeadMotion only)', 'Sans head tracker': 'No head tracker',
+  'Bruitages seulement (désactivation des mouvements de HeadMotion)': 'Sounds only (HeadMotion movements disabled)',
   'Bruitages seulement': 'Sounds only',
   'Le mod ne touche pas à la vue : seuls les bruitages sont actifs. Le head tracking natif (logiciel TrackIR, Tobii Game Hub…) reste utilisable.':
     'The mod leaves the view alone: only the sounds are active. Native head tracking (TrackIR software, Tobii Game Hub…) remains usable.',
@@ -319,7 +319,7 @@ const EN = {
   'Intensité générale (%)': 'Overall intensity (%)', 'Tout à la fois : virages, accélérations et secousses.': 'Everything at once: turns, acceleration and shakes.',
   'Virages (%)': 'Turns (%)', 'Regard dans le virage, inertie, roulis et force centrifuge.': 'Look into turns, inertia, roll and centrifugal force.',
   'Accélérations (%)': 'Acceleration (%)', 'Gaz, freinages, propulseurs et poussée du boost.': 'Throttle, braking, thrusters and boost kick.',
-  'Secousses (%)': 'Shakes (%)', 'Chocs, sauts, moteur, boost, train d’atterrissage, nuages et rafales.': 'Impacts, jumps, engine, boost, landing gear, clouds and gusts.',
+  'Secousses (%)': 'Shakes (%)', 'Chocs, sauts, moteur, boost, train d’atterrissage et rafales.': 'Impacts, jumps, engine, boost, landing gear and gusts.',
   'Poids du vaisseau (%)': 'Ship weight (%)',
   'Bas = chasseur vif et sec, haut = gros cargo lent et lourd. Règle ensemble la réponse, la souplesse du corps, la fluidité du regard et la vibration.':
     'Low = sharp, nimble fighter, high = big, slow, heavy freighter. Sets response, body softness, look smoothness and vibration together.',
@@ -381,16 +381,15 @@ const EN = {
   'Interdiction subie': 'Interdicted', 'Atterrissage': 'Touchdown', 'Décollage': 'Liftoff', 'Amarrage': 'Docking', 'Destruction du vaisseau': 'Ship destroyed',
   'Train d’atterrissage (sortie / rentrée)': 'Landing gear (deploy / retract)', 'Trappe de récupération (ouverture / fermeture)': 'Cargo scoop (open / close)',
   'Charge du FSD': 'FSD charging', 'Tunnel d’hyperespace': 'Hyperspace tunnel', 'Supercroisière': 'Supercruise', 'Surchauffe': 'Overheating',
-  'Interdiction en cours': 'Being interdicted', 'En danger': 'In danger', 'Dans un nuage': 'In a cloud', 'Rafale de vent': 'Wind gust',
+  'Interdiction en cours': 'Being interdicted', 'En danger': 'In danger', 'Rafale de vent': 'Wind gust',
   'Rafales de vent': 'Wind gusts', 'En vol dans l’atmosphère d’une planète. 0 = son seul.': 'In flight in a planet’s atmosphere. 0 = sound only.',
-  'Intervalle moyen entre deux rafales (s)': 'Average time between gusts (s)', 'Deux fois plus fréquentes dans un nuage.': 'Twice as frequent inside a cloud.',
+  'Intervalle moyen entre deux rafales (s)': 'Average time between gusts (s)',
   'Rafales en vol': 'In-flight gusts',
   'Bourrasques contre la coque pendant le vol dans l’atmosphère d’une planète, avec une secousse qui suit le son. Durée et violence au hasard, plus fortes près du sol, absentes au-dessus de 30 km environ. Vaisseau posé : le son seul. Écouter en joue une au hasard, avec la secousse.':
     'Gusts hitting the hull while flying in a planet’s atmosphere, with a shake that follows the sound. Random length and violence, stronger near the ground, absent above about 30 km. Landed ship: sound only. Listen plays a random one, with the shake.',
   'Sons perso (.wav, .ogg, .mp3, .flac) dans sons/rafales : le passage le plus fort est gardé (8 s au plus) et étouffé comme à travers la coque. Dossier vide : rafales synthétisées. Force et fréquence des secousses : onglet Caméra, Réglages fins, Secousses.':
     'Your own sounds (.wav, .ogg, .mp3, .flac) in sons/rafales: the loudest part is kept (8 s at most) and muffled as if through the hull. Empty folder: synthesised gusts. Shake strength and frequency: Camera tab, Fine settings, Shakes.',
   'Fichiers trouvés dans sons/rafales : {n}': 'Files found in sons/rafales: {n}',
-  'Turbulence dans les nuages': 'Cloud turbulence', 'Avec ED Atmospheres et sa sonde de nuages. 0 = désactivé.': 'Requires ED Atmospheres and its cloud probe. 0 = off.',
   // Commandes
   'Détecter': 'Detect', 'Appuyer…': 'Press…', 'Bouger l’axe…': 'Move the axis…', 'Effacer': 'Clear', 'inverser': 'invert', '(absent)': '(missing)',
   'Aucun périphérique détecté par le script.': 'No device detected by the mod.',
@@ -560,7 +559,7 @@ function profilesCard() {
 // --- Mode d'utilisation : avec ou sans head tracker, aide contextuelle « ? »
 const MODES = {
   none: {
-    label: 'Sans head tracker (vue fixe)', name: 'Sans head tracker',
+    label: 'Sans head tracker (uniquement HeadMotion)', name: 'Sans head tracker',
     desc: 'Aucun matériel : la vue part du centre et le mod y ajoute ses effets.',
     native: 'Aucun autre head tracking ne doit être actif (Tobii Game Hub et logiciel TrackIR fermés).',
     steps: [
@@ -595,7 +594,7 @@ const MODES = {
     note: 'Si la version d’OpenTrack installée ne reconnaît pas la caméra TrackIR, ce mode ne peut pas l’utiliser : le logiciel NaturalPoint ne peut pas tourner en même temps que le mod.',
   },
   sound: {
-    label: 'Bruitages seulement (head tracking natif : TrackIR, Tobii…)', name: 'Bruitages seulement',
+    label: 'Bruitages seulement (désactivation des mouvements de HeadMotion)', name: 'Bruitages seulement',
     desc: 'Le mod ne touche pas à la vue : seuls les bruitages sont actifs. Le head tracking natif (logiciel TrackIR, Tobii Game Hub…) reste utilisable.',
     native: 'Le head tracking natif peut rester actif : le mod n’envoie rien à la vue.',
     steps: [
@@ -625,7 +624,7 @@ let helpOpen = false;
 function trackerCheck() {
   const mode = MODES[live.tracker_mode] ? live.tracker_mode : 'none';
   const name = t(MODES[mode].name), port = cfg ? cfg.tracker_in_port : 5555;
-  if (mode === 'none') return ['ok', 'Head tracking', t('Non utilisé : vue fixe + effets du mod.')];
+  if (mode === 'none') return ['ok', 'Head tracking', t('Non utilisé : uniquement HeadMotion.')];
   if (mode === 'sound') return ['ok', 'Head tracking', t('Natif (logiciel TrackIR, Tobii Game Hub…) : le mod ne touche pas à la vue.')];
   if (live.tracker_error) return ['bad', name, trServer(live.tracker_error) + t(' (changer le port dans Mode d’utilisation).')];
   return live.head_ok ? ['ok', name, t('Position de tête reçue d’OpenTrack.')]
@@ -689,7 +688,7 @@ const EVENT_LABELS = {
 };
 const STATE_LABELS = {
   FsdCharging: 'Charge du FSD', FsdJump: 'Tunnel d’hyperespace', Supercruise: 'Supercroisière',
-  Overheating: 'Surchauffe', BeingInterdicted: 'Interdiction en cours', IsInDanger: 'En danger', InCloud: 'Dans un nuage', Gust: 'Rafale de vent'
+  Overheating: 'Surchauffe', BeingInterdicted: 'Interdiction en cours', IsInDanger: 'En danger', Gust: 'Rafale de vent'
 };
 
 const SECTIONS = [
@@ -697,7 +696,7 @@ const SECTIONS = [
     ['slider', 'mix.intensity', 'Intensité générale (%)', 0, 200, 5, 'Tout à la fois : virages, accélérations et secousses.'],
     ['slider', 'mix.turns', 'Virages (%)', 0, 200, 5, 'Regard dans le virage, inertie, roulis et force centrifuge.'],
     ['slider', 'mix.accel', 'Accélérations (%)', 0, 200, 5, 'Gaz, freinages, propulseurs et poussée du boost.'],
-    ['slider', 'mix.shake', 'Secousses (%)', 0, 200, 5, 'Chocs, sauts, moteur, boost, train d’atterrissage, nuages et rafales.'],
+    ['slider', 'mix.shake', 'Secousses (%)', 0, 200, 5, 'Chocs, sauts, moteur, boost, train d’atterrissage et rafales.'],
     ['slider', 'mix.weight', 'Poids du vaisseau (%)', 0, 200, 5, 'Bas = chasseur vif et sec, haut = gros cargo lent et lourd. Règle ensemble la réponse, la souplesse du corps, la fluidité du regard et la vibration.'],
   ]},
   { title: 'Ressenti général', fine: true, intro: 'Réaction de la tête et du cou.', rows: [
@@ -754,9 +753,8 @@ const SECTIONS = [
     ['slider', 'shake.frequency_hz', 'Fréquence (Hz)', 2, 30, 0.5, 'Bas = roulis lourd, haut = vibration sèche.'],
     ['slider', 'shake.decay_per_s', 'Retour au calme', 0.2, 5, 0.1, 'Plus haut = les chocs s’estompent vite.'],
     ['slider', 'shake.engine_rumble', 'Grondement moteur', 0, 1, 0.01, 'Selon la position de la manette des gaz.'],
-    ['slider', 'shake.clouds', 'Turbulence dans les nuages', 0, 1, 0.01, 'Avec ED Atmospheres et sa sonde de nuages. 0 = désactivé.'],
     ['slider', 'shake.gusts', 'Rafales de vent', 0, 1, 0.01, 'En vol dans l’atmosphère d’une planète. 0 = son seul.'],
-    ['slider', 'shake.gust_interval_s', 'Intervalle moyen entre deux rafales (s)', 5, 120, 1, 'Deux fois plus fréquentes dans un nuage.'],
+    ['slider', 'shake.gust_interval_s', 'Intervalle moyen entre deux rafales (s)', 5, 120, 1],
     ['slider', 'shake.boost', 'Secousse au boost', 0, 1, 0.01, ''],
     ['slider', 'shake.boost_kick', 'Poussée au boost', -150, 150, 5, 'Signe = sens du recul de la tête.'],
   ]},

@@ -47,11 +47,6 @@ try:
 except ImportError:
     sound_mod = None
 
-try:
-    import headmotion_clouds as clouds_mod  # secousses dans les nuages d'ED Atmospheres
-except ImportError:
-    clouds_mod = None
-
 if getattr(sys, "frozen", False):
     # Version .exe : réglages à côté de l'exe, page intégrée dans l'exe (sauf si un settings.html est posé à côté)
     BASE_DIR = os.path.dirname(os.path.abspath(sys.executable))
@@ -130,7 +125,6 @@ DEFAULT_CONFIG = {
         "amp_rot_deg": 1.4,
         "amp_pos_cm": 0.6,
         "engine_rumble": 0.15,
-        "clouds": 0.4,  # turbulence dans les nuages d'ED Atmospheres (0 = désactivé)
         "gusts": 0.6,  # rafales de vent en vol atmosphérique (0 = son seul)
         "gust_interval_s": 25.0,
         "throttle_centered": False,
@@ -283,7 +277,7 @@ def movement_settings(cfg):
     scale(linear, accel, "surge_cm", "surge_pitch_deg", "strafe_cm", "strafe_roll_deg", "heave_cm", "heave_pitch_deg")
     scale(shake, accel, "boost_kick")
 
-    # Secousses : événements, états, moteur, boost et nuages passent tous par l'intensité globale
+    # Secousses : événements, états, moteur, boost et rafales passent tous par l'intensité globale
     scale(shake, shaking, "master")
 
     # Poids : 0 % = chasseur (deux fois plus vif), 200 % = cargo (deux fois plus lent)
@@ -464,15 +458,15 @@ class Gusts:
         self.push = 0.0                 # dérive, plus lente que le souffle
         self.gain, self.test = 1.0, False   # vaisseau posé : le son seul (sauf essai depuis la page)
 
-    def due(self, now, air, interval, in_cloud):
-        """Force (0..1,3) de la rafale à lancer maintenant, ou 0. Deux fois plus fréquentes dans un nuage."""
+    def due(self, now, air, interval):
+        """Force (0..1,3) de la rafale à lancer maintenant, ou 0."""
         if air <= 0.0:
             self.next = None
             return 0.0
-        mean = max(4.0, interval) * (0.5 if in_cloud else 1.0)
+        mean = max(4.0, interval)
         if self.next is None:
             self.next = now + self.rng.uniform(0.2, 0.7) * mean
-        self.next = min(self.next, now + 1.6 * mean)   # réglage raccourci ou entrée dans un nuage
+        self.next = min(self.next, now + 1.6 * mean)   # intervalle raccourci en vol
         if self.curve is not None:   # toujours un moment de calme après une rafale
             self.next = max(self.next, now + 0.4 * mean)
         if now < self.next:
@@ -488,6 +482,10 @@ class Gusts:
         self.curve, self.power, self.t, self.test = curve, power, 0.0, test
         if self.push < 0.05:
             self.side, self.lift = side, self.rng.uniform(-0.6, 0.6)
+
+    def cut(self, now):
+        """Arrêt immédiat (entrée en supercroisière, amarrage, sortie de l'atmosphère…)."""
+        self.curve, self.push, self.next = None, 0.0, now + 5.0
 
     def step(self, dt, sc, landed=False):
         still = landed and not self.test
@@ -1079,9 +1077,7 @@ def run():
     last_sound = 0.0
     pause_gain = 1.0
     shaker = Shaker()
-    clouds = clouds_mod.CloudReader() if clouds_mod else None
-    gusts, density = Gusts(), 0.0
-    cloud_shaker = clouds_mod.CloudShaker(Noise, CHANNELS, ROT_CHANNELS) if clouds_mod else None
+    gusts = Gusts()
     flags = 0
     prev_flags = None  # pour détecter train d'atterrissage / trappe de récupération
     mech_rumble = []   # vibrations temporaires (fin, intensité)
@@ -1143,7 +1139,7 @@ def run():
                 elif changed and mode == "sound":
                     print("\nMode : bruitages seulement")
                 elif changed:
-                    print("\nMode : sans head tracker (vue fixe + effets)")
+                    print("\nMode : sans head tracker (uniquement HeadMotion)")
                 tracker_mode = mode
 
             # --- Position de tête (dernier paquet OpenTrack : 6 doubles x,y,z,yaw,pitch,roll)
@@ -1171,6 +1167,9 @@ def run():
                         sound.on_event(name, e)
                     if name == "ShieldState" and e.get("ShieldsUp", True):
                         continue
+                    if name == "SupercruiseEntry" and sound and gusts.curve is not None:
+                        gusts.cut(now)   # le journal devance souvent Status.json
+                        sound.stop_gust(80)
                     if name in TRANSITION_EVENTS:
                         transition_until = now + sc["transition_s"]
                     amount = sc["events"].get(name, 0.0)
@@ -1337,16 +1336,6 @@ def run():
                      + sum(a for _, a in mech_rumble))
             shake = shaker.step(dt, sc, floor)
 
-            # --- Nuages d'ED Atmospheres : en vol seulement (à bord, ni amarré ni posé)
-            if clouds:
-                density = clouds.poll(now) if sc["clouds"] > 0 else 0.0
-                if not flags & (1 << 24) or flags & 0b11:
-                    density = 0.0
-                sway = cloud_shaker.step(dt, density, sc["clouds"], sc, thr_pos)
-                shake = {ch: v + sway[ch] for ch, v in shake.items()}
-                if density > 0.02:
-                    active_states = active_states + ["InCloud"]
-
             # --- Rafales dans l'atmosphère d'une planète (ni amarré, ni supercroisière) ; posé : le son seul
             if sound:
                 air, landed = 0.0, bool(flags & 0b10)
@@ -1355,7 +1344,10 @@ def run():
                     air = 1.0 if landed else air_density(journal.altitude)
                     if air and not sound.atmosphere_here():
                         air = 0.0
-                power = gusts.due(now, air, sc["gust_interval_s"], density > 0.1)
+                if not air and gusts.curve is not None and not gusts.test:
+                    gusts.cut(now)
+                    sound.stop_gust(80 if flag("Supercruise") else 500)
+                power = gusts.due(now, air, sc["gust_interval_s"])
                 if power:
                     gust = sound.play_gust(cfg, power)
                     if gust:
@@ -1419,7 +1411,7 @@ def run():
                     shared.live = live
 
             if now - last_print > 0.25:
-                label = ("Vue fixe " if tracker_mode == "none" else "Bruitages seulement " if tracker_mode == "sound"
+                label = ("HeadMotion " if tracker_mode == "none" else "Bruitages seulement " if tracker_mode == "sound"
                          else f"{TRACKER_NAMES[tracker_mode]} {'OK' if head_ok else '--'} ")
                 print("\r" + ("PAUSE " if shared.paused else "") + label +
                       " ".join(f"{ch}:{total[ch]:+5.1f}" for ch in CHANNELS) +
@@ -1433,8 +1425,6 @@ def run():
         print("\nArrêt" + (" demandé depuis la page de réglages." if shared.quit else "."))
         out.send(head)  # remet la vue sur la seule position de tête
         out.close()
-        if clouds:
-            clouds.close()
         if sound:
             sound.stop()
         if rx:

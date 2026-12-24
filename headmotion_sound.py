@@ -654,6 +654,7 @@ class SoundEngine:
         self.gust_curves = {}      # fichier -> (courbe de force, côté)
         self.gust_last = None
         self.gust_until = 0.0
+        self.gust_ch = None        # canal de la rafale en cours
         self.scoop_layers = LayerGroup(os.path.join(sounds_dir, "ecopage"), SCOOP_LAYERS, SCOOP_COUNT,
                                        seam=3.0, fade=2.5)
         self.engine_dir = os.path.join(sounds_dir, "moteurs")
@@ -986,8 +987,14 @@ class SoundEngine:
             if ch is not None:
                 ch.play(pick[0])
                 ch.set_volume(min(1.0, volume))
-                self.gust_until = time.monotonic() + pick[0].get_length()
+                self.gust_ch, self.gust_until = ch, time.monotonic() + pick[0].get_length()
         return pick[1], pick[2]
+
+    def stop_gust(self, fade_ms):
+        """Coupe la rafale en cours (fondu très court : évite un claquement)."""
+        ch, self.gust_ch, self.gust_until = self.gust_ch, None, 0.0
+        if ch is not None and ch.get_busy() and ch.get_sound() is self.gust_last:
+            ch.fadeout(fade_ms)
 
     def _prepare_gust(self, snd):
         """Fichier perso : garde le passage le plus fort (8 s au plus), l'étouffe comme à travers la coque

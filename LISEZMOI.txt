@@ -48,11 +48,12 @@ TrackIR (head tracking).
 En haut de la page de réglages, la liste déroulante
 "Mode d'utilisation" propose :
 
-  - Sans head tracker (vue fixe)
+  - Sans head tracker (uniquement HeadMotion)
   - Tobii Eye Tracker (via OpenTrack)
   - TrackIR (via OpenTrack)
   - Autre tracker : webcam, smartphone... (via OpenTrack)
-  - Bruitages seulement (head tracking natif : TrackIR, Tobii...)
+  - Bruitages seulement (désactivation des mouvements de
+    HeadMotion)
 
 Cliquez sur le bouton "?" à côté de la liste : il affiche la
 mise en place pas à pas pour le mode choisi (OpenTrack,
